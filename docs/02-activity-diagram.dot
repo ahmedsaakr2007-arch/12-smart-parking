@@ -1,0 +1,5 @@
+digraph act { rankdir=TB; bgcolor="white"; node [fontname="DejaVu Sans", fontsize=11]; edge [fontname="DejaVu Sans", fontsize=9, color="#54657a"]; node [shape=box, style="rounded,filled", fillcolor="white", color="#135AFF"];
+  subgraph cluster_u { label="Driver and attendant"; style=filled; fillcolor="#F4F4F4"; a1 [label="Drive in, take ticket"]; a2 [label="Park in a bay"]; a3 [label="Pay at kiosk or app"]; a4 [label="Drive out"]; }
+  subgraph cluster_s { label="System"; style=filled; fillcolor="#DCE8FF"; b1 [label="P10: one open session per plate, height check"]; b2 [label="P1-P5: free minutes, surge, caps, permit"]; b3 [label="P11: no exit before payment"]; b4 [label="Bay turns free, waiting list is offered the bay"]; }
+  a1 -> b1 -> a2 -> b2 -> a3 -> b3 -> a4 -> b4;
+}
