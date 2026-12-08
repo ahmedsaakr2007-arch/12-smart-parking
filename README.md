@@ -1,4 +1,6 @@
+# ParkSense
 
+Smart parking desktop app: a bay map by level, rates and permits, reservations and sessions, payments and a wallet, EV chargers, gate events, violations and attendant shifts.
 
 ---
 
