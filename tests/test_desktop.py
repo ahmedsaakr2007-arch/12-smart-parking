@@ -125,16 +125,16 @@ class WindowTest(unittest.TestCase):
 
     def test_the_page_opens_in_a_pywebview_window(self) -> None:
         sys.modules["webview"] = self.fake_webview(False)
-        self.assertTrue(desktop.show_webview_window("MediSlot", "http://127.0.0.1:5000"))
-        self.assertEqual(self.calls, [("MediSlot", "http://127.0.0.1:5000")])
+        self.assertTrue(desktop.show_webview_window("ParkSense", "http://127.0.0.1:5000"))
+        self.assertEqual(self.calls, [("ParkSense", "http://127.0.0.1:5000")])
 
     def test_a_broken_webview_falls_through_to_the_browser_window(self) -> None:
         sys.modules["webview"] = self.fake_webview(True)
-        self.assertFalse(desktop.show_webview_window("MediSlot", "http://127.0.0.1:5000"))
+        self.assertFalse(desktop.show_webview_window("ParkSense", "http://127.0.0.1:5000"))
 
     def test_no_pywebview_installed_is_not_an_error(self) -> None:
         sys.modules["webview"] = None                 # type: ignore[assignment]
-        self.assertFalse(desktop.show_webview_window("MediSlot", "http://127.0.0.1:5000"))
+        self.assertFalse(desktop.show_webview_window("ParkSense", "http://127.0.0.1:5000"))
 
     def test_the_window_command_is_app_mode_with_its_own_profile(self) -> None:
         args = desktop.window_args("C:/Edge/msedge.exe", "http://127.0.0.1:5001", "C:/Temp/p")
@@ -144,7 +144,7 @@ class WindowTest(unittest.TestCase):
         self.assertIn("--no-first-run", args)
 
     def test_each_app_gets_its_own_profile_folder(self) -> None:
-        self.assertNotEqual(desktop.profile_dir("MediSlot"), desktop.profile_dir("RedDrop"))
+        self.assertNotEqual(desktop.profile_dir("ParkSense"), desktop.profile_dir("AnotherApp"))
 
 
 class RunTest(unittest.TestCase):
@@ -164,7 +164,7 @@ class RunTest(unittest.TestCase):
             return server
 
         result: list[int] = []
-        thread = threading.Thread(target=lambda: result.append(desktop.run("MediSlot", factory)))
+        thread = threading.Thread(target=lambda: result.append(desktop.run("ParkSense", factory)))
         thread.start()
         for _ in range(100):
             if servers:

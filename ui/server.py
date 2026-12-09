@@ -30,7 +30,7 @@ def make_server(routes: dict[str, Handler], host: str, port: int) -> ThreadingHT
     """Build the server. ``routes`` maps ``/api/name`` to ``fn(query, body)``."""
 
     class RequestHandler(BaseHTTPRequestHandler):
-        server_version = "ServeDesk/1.0"
+        server_version = "ParkSense/1.0"
 
         def log_message(self, format: str, *args: Any) -> None:   # keep the console quiet
             return

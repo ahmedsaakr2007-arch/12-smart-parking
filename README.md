@@ -1,6 +1,17 @@
 # ParkSense
 
-Smart parking desktop app: a bay map by level, rates and permits, reservations and sessions, payments and a wallet, EV chargers, gate events, violations and attendant shifts.
+A smart parking garage in one app: drivers see which bays are free, reserve one ahead and pay from the phone, the attendant works the entry and exit lanes from a live map of the floors, and the manager sets the prices and watches the numbers.
+
+Everything runs on the sample garage that ships with the app. Three views share one database: the driver app, the attendant console and the manager view. The booking, the ticket at the barrier and the bill at the exit are the same record, so a reserved bay is held on the map and the driver's ticket appears at the gate without anyone typing it in.
+
+| Screenshot | What it shows |
+| --- | --- |
+| ![The driver home](docs/screenshots/01-driver-home.png) | The driver home: the ticket for the car inside now, live free counts for every level with what to do at its barrier, the next booking and recent visits. |
+| ![Reserving a bay](docs/screenshots/02-reserve.png) | Reserving a bay: the car, the day, the arrival time and the length of stay first, then the free bays on each level to pick from, with the price on the right. |
+| ![The live console](docs/screenshots/03-ops-console.png) | The attendant console: occupancy, entries and exits for the day, the entry and exit lanes, the live bay map floor by floor, who is arriving soon and every gate event. |
+| ![The driver home at phone width](docs/screenshots/04-driver-home-phone.png) | The same driver home at 390 px: the level cards stack into blocks and the page keeps its width. |
+
+The database that ships with the app is made-up sample data for a fictional garage: invented drivers, plates, bookings and gate events, and no real customers.
 
 ---
 

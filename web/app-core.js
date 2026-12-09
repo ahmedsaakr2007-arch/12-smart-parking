@@ -96,7 +96,8 @@
       h('div', {class: 'row between'}, h('b', null, lv.name), lv.open ? null : K.badge(PS.T('Closed'), 'bad')),
       h('div', {class: 'row between'}, h('span', {class: 'free-n'}, PS.n(lv.free)), h('small', null, PS.T('free of') + ' ' + PS.n(lv.usable))),
       h('div', {class: 'meter'}, h('i', {style: {width: lv.pct + '%'}})), PS.kindTags(lv.free_by_kind),
-      h('small', null, PS.T('Height limit') + ' ' + lv.height_m + ' m'));
+      h('small', null, PS.T('Height limit') + ' ' + lv.height_m + ' m'),
+      lv.entry ? h('small', {class: 'entry-note'}, PS.T('At the barrier') + ': ' + lv.entry) : null);
   };
   /* pick a payment method, then run fn(method) */
   PS.payModal = function (title, amount, methods, fn, note) {

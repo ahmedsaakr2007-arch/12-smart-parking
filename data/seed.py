@@ -57,10 +57,21 @@ def seed(path: str) -> None:
     db.update("users", demo, {"name": "Nadia Ismail", "email": "nadia.ismail@mail.test", "wallet": 64.0, "tier": "gold"})
 
     # ---- levels and bays
-    levels = [("B1", "Basement 1 (Permit holders)", "permit", "#71787D", 1.95), ("L1", "Level 1 (Visitors)", "general", "#135AFF", 2.1), ("L2", "Level 2 (General)", "general", "#3A6EA5", 2.1), ("L3", "Level 3 (EV and Premium)", "ev", "#0E9F8E", 2.0), ("RF", "Rooftop", "general", "#E39A12", 3.0)]
+    levels = [
+        ("B1", "Basement 1 (Permit holders)", "permit", "#71787D", 1.95,
+         "Ramp down on the left of the lobby. The barrier reads your permit plate; if it stays down, press the call button."),
+        ("L1", "Level 1 (Visitors)", "general", "#135AFF", 2.1,
+         "Second ramp on the right off Street 9. Take a ticket at the machine, then follow the green arrows to a free bay."),
+        ("L2", "Level 2 (General)", "general", "#3A6EA5", 2.1,
+         "Same ramp as Level 1, one floor up. The barrier opens on your plate; do not stop on the ramp."),
+        ("L3", "Level 3 (EV and Premium)", "ev", "#0E9F8E", 2.0,
+         "Barrier on the right of the ramp. Charge points are along the far wall; plug in before you leave the car."),
+        ("RF", "Rooftop", "general", "#E39A12", 3.0,
+         "Open-air top floor, 3.0 m clearance. The barrier is unmanned after 22:00; use the intercom post by the gate."),
+    ]
     lid: dict[str, int] = {}
-    for code, name, zone, color, h in levels:
-        lid[code] = db.insert("levels", {"code": code, "name": name, "zone": zone, "color": color, "height_m": h})
+    for code, name, zone, color, h, entry in levels:
+        lid[code] = db.insert("levels", {"code": code, "name": name, "zone": zone, "color": color, "height_m": h, "entry": entry})
     bay_rows: list[dict] = []
     for code, *_ in levels:
         for r in range(6):
