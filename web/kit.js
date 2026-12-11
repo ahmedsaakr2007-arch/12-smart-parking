@@ -98,7 +98,8 @@
 
   /* ---------------------------------------------------------------- API */
   K.api = function (path, body) {
-    var opts = body === undefined ? {} : {method: 'POST', headers: {'Content-Type': 'application/json'},
+    var tok = {'X-PS-Token': window.PS_TOKEN || ''};
+    var opts = body === undefined ? {headers: tok} : {method: 'POST', headers: {'Content-Type': 'application/json', 'X-PS-Token': window.PS_TOKEN || ''},
       body: JSON.stringify(body)};
     return fetch('/api/' + path, opts).then(function (r) {
       return r.json().then(function (j) {

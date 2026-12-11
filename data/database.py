@@ -31,6 +31,10 @@ class Database:
             self._conn = sqlite3.connect(self.path, check_same_thread=False)
             self._conn.row_factory = sqlite3.Row
             self._conn.execute("PRAGMA foreign_keys = ON")
+            try:                                   # the database holds plates, names and payments
+                os.chmod(self.path, 0o600)         # keep it readable only by the person running the app
+            except OSError:                        # Windows uses folder permissions instead
+                pass
         return self._conn
 
     def close(self) -> None:

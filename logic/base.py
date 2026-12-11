@@ -6,7 +6,7 @@ import re
 from typing import Any
 
 from data.database import Database
-from logic import core
+from logic import core, policy
 from logic.exceptions import ValidationError
 
 
@@ -32,11 +32,15 @@ class BaseMixin:
         assert row is not None
         return row
 
+    def role_of(self, uid: int) -> str:
+        """The stored role name for a person, or "" when there is no such person."""
+        return str(self.db.value("SELECT role FROM users WHERE id = ?", [uid], "") or "")
+
     def is_staff(self, uid: int) -> bool:
-        return bool(self.db.value("SELECT 1 FROM users WHERE id = ? AND role IN ('attendant','manager')", [uid], 0))
+        return policy.at_least(self.role_of(uid), policy.STAFF)
 
     def is_manager(self, uid: int) -> bool:
-        return bool(self.db.value("SELECT 1 FROM users WHERE id = ? AND role = 'manager'", [uid], 0))
+        return policy.at_least(self.role_of(uid), policy.MANAGER)
 
     @staticmethod
     def norm_plate(text: str) -> str:

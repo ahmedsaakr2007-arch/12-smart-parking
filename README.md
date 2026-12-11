@@ -13,6 +13,12 @@ Everything runs on the sample garage that ships with the app. Three views share 
 
 The database that ships with the app is made-up sample data for a fictional garage: invented drivers, plates, bookings and gate events, and no real customers.
 
+Money in this app is simulated. The wallet, the card and the gate payments are records in the sample database, and a top-up adds to the wallet without taking any real payment, because there is no payment processor behind it. Nothing here moves real money.
+
+## What this demo does not protect
+
+The API needs a token that the page carries, so another web page cannot drive the app, and the server refuses a request from another origin. That is not a sign-in. The app takes the signed-in person from the request itself, so anyone who can load the page can act as any of the sample users, the manager included, and the role checks only decide what that named person is allowed to do. It assumes one trusted person on a trusted local machine: it binds to 127.0.0.1, so only that machine can reach it, and everything in it is invented sample data. Binding to localhost limits who can connect; it is not authorization. A real deployment needs a real sign-in, which this demo deliberately does not have.
+
 ---
 
 ## Desktop window
