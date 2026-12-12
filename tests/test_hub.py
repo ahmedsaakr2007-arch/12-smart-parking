@@ -185,5 +185,66 @@ class HubRules(unittest.TestCase):
         self.assertGreaterEqual(self.hub.sweep()["abandoned"] + self.db.value("SELECT COUNT(*) FROM incidents WHERE kind = 'abandoned'"), 1)
 
 
+class BookingBayKinds(unittest.TestCase):
+    """What the booking page may offer a vehicle, and why (P9, with the page's own list call).
+
+    The page asks for free bays with no bay kind chosen and lets the driver narrow it; both
+    answers have to be the bays the reservation will actually accept for that vehicle.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        cls.dir = tempfile.mkdtemp()
+
+    def setUp(self):
+        path = os.path.join(self.dir, "t.db")
+        seed.seed(path)
+        self.hub = ParkSenseHub(Database(path))
+        self.db = self.hub.db
+        start = core.now() + timedelta(days=3)
+        self.starts, self.ends = core.stamp(start), core.stamp(start + timedelta(hours=2))
+
+    def vehicle(self, where: str) -> dict:
+        row = self.db.row("SELECT * FROM vehicles WHERE " + where + " LIMIT 1")
+        assert row is not None, where
+        return row
+
+    def owner(self, veh: dict) -> dict | None:
+        return self.db.row("SELECT * FROM users WHERE id = ?", [veh["owner_id"]]) if veh["owner_id"] else None
+
+    def test_the_list_with_no_kind_chosen_is_every_kind_the_vehicle_may_take(self):
+        for label, where in (("electric", "ev = 1"), ("motorcycle", "kind = 'motorcycle'"), ("van", "kind = 'van'"), ("car", "kind = 'car' AND ev = 0")):
+            veh = self.vehicle(where)
+            bays = self.hub.available_bays(0, "", self.starts, self.ends, veh["id"])
+            self.assertTrue(bays, label)
+            owner = self.owner(veh)
+            allowed = set(core.eligible_bay_kinds(veh["kind"], bool(veh["ev"]), bool(owner and owner["disabled_permit"])))
+            self.assertEqual({b["kind"] for b in bays}, allowed, label)
+
+    def test_a_kind_the_vehicle_may_not_use_is_not_offered(self):
+        car = self.vehicle("kind = 'car' AND ev = 0")
+        self.assertNotIn("ev", {b["kind"] for b in self.hub.available_bays(0, "", self.starts, self.ends, car["id"])})
+        for kind in ("ev", "motorcycle", "van"):
+            self.assertEqual(self.hub.available_bays(0, kind, self.starts, self.ends, car["id"]), [], kind)
+
+    def test_choosing_a_kind_narrows_the_list_to_that_kind(self):
+        ev = self.vehicle("ev = 1")
+        bays = self.hub.available_bays(0, "ev", self.starts, self.ends, ev["id"])
+        self.assertTrue(bays)
+        self.assertEqual({b["kind"] for b in bays}, {"ev"})
+        for bay in bays[:3]:                                          # and each one books
+            r = self.hub.reserve(ev["owner_id"], {"vehicle_id": ev["id"], "bay_id": bay["id"], "starts": self.starts, "ends": self.ends, "method": "card"})
+            self.assertEqual(r["bay_kind"], "ev")
+            self.hub.cancel_reservation(ev["owner_id"], r["id"])
+
+    def test_my_cars_carries_the_kinds_each_car_may_book(self):
+        moto = self.vehicle("kind = 'motorcycle' AND ev = 0")
+        mine = self.hub.my_vehicles(moto["owner_id"])
+        row = next(v for v in mine if v["id"] == moto["id"])
+        self.assertEqual(row["kinds"], ["motorcycle"])
+        for v in mine:
+            self.assertEqual(v["kinds"], core.eligible_bay_kinds(v["kind"], bool(v["ev"]), bool(self.owner(v) and self.owner(v)["disabled_permit"])), v["plate"])
+
+
 if __name__ == "__main__":
     unittest.main()
