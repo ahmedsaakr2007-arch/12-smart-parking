@@ -55,9 +55,11 @@ class BookingMixin(BaseMixin):
     # ------------------------------------------------------------ vehicles
     def my_vehicles(self, uid: int) -> list[dict[str, Any]]:
         rows = self.db.rows("SELECT * FROM vehicles WHERE owner_id = ? ORDER BY id", [uid])
+        owner = self.db.row("SELECT * FROM users WHERE id = ?", [uid])
         for v in rows:
             v["inside"] = bool(self.db.value("SELECT 1 FROM sessions WHERE vehicle_id = ? AND status IN ('open','paid')", [v["id"]], 0))
             v["permit"] = self.db.row("SELECT p.*, l.code AS level FROM permits p LEFT JOIN levels l ON l.id = p.level_id WHERE p.vehicle_id = ? AND p.status = 'active'", [v["id"]])
+            v["kinds"] = self.bay_kinds_for(v, owner)          # P9: the bay kinds this car may book
         return rows
 
     def add_vehicle(self, uid: int, data: dict[str, Any]) -> dict[str, Any]:
@@ -94,7 +96,20 @@ class BookingMixin(BaseMixin):
         return p
 
     # ------------------------------------------------------------ reservations (P6-P9)
+    def bay_kinds_for(self, vehicle: dict[str, Any], owner: dict[str, Any] | None) -> list[str]:
+        """The bay kinds this vehicle may take (P9), read from the same rule the reservation checks.
+
+        The booking page offers exactly these, so a driver is never shown a bay the
+        reservation would then refuse, and never kept away from one it would accept.
+        """
+        return core.eligible_bay_kinds(vehicle["kind"], bool(vehicle["ev"]), bool(owner and owner["disabled_permit"]))
+
     def available_bays(self, level_id: int, kind: str, starts: str, ends: str, vehicle_id: int = 0) -> list[dict[str, Any]]:
+        """Free bays for a window. ``kind`` empty means every bay kind the vehicle may take (P9).
+
+        A kind the vehicle may not use is refused by the same rule, so an empty answer
+        for it is the rule at work, not a missing filter.
+        """
         self.need(core.parse(starts) is not None and core.parse(ends) is not None, "Use the format 2026-12-01 09:00.")
         veh = self.vehicle(vehicle_id) if vehicle_id else None
         owner = self.user(veh["owner_id"]) if veh and veh["owner_id"] else None
@@ -115,7 +130,7 @@ class BookingMixin(BaseMixin):
             if veh and core.bay_accepts(b["kind"], veh["kind"], bool(veh["ev"]), bool(owner and owner["disabled_permit"])):
                 continue
             out.append(b)
-        return out[:60]
+        return out                      # every bay the vehicle may take: the garage itself is the only limit
 
     def price_reservation(self, vehicle: dict[str, Any], starts: str, ends: str, promo: dict[str, Any] | None) -> dict[str, float]:
         rate = self.rate_for(vehicle)
