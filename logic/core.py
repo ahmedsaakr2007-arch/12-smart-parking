@@ -146,6 +146,15 @@ def bay_accepts(bay_kind: str, vehicle_kind: str, is_ev: bool, disabled_permit: 
     return None
 
 
+def eligible_bay_kinds(vehicle_kind: str, is_ev: bool, disabled_permit: bool) -> list[str]:
+    """P9 read the other way: the bay kinds this vehicle may take.
+
+    The answer comes from bay_accepts itself, so the page, the list and the reservation
+    all read one rule and cannot drift apart.
+    """
+    return [k for k in BAY_KINDS if bay_accepts(k, vehicle_kind, is_ev, disabled_permit) is None]
+
+
 def idle_fee(done_at: str, stopped: str) -> float:
     """P16."""
     mins = minutes_between(done_at, stopped)

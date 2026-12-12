@@ -95,6 +95,18 @@
       var lvl = K.select([[0, T('Any level')]].concat(levels.map(function (l) { return [l.id, l.name]; })), pref.level || 0);
       var promo = K.input({placeholder: 'WELCOME10', style: {textTransform: 'uppercase'}});
       var method = 'card', pick = pref.bay || 0, mapBox = h('div'), priceBox = h('div'), bays = [];
+      /* The server tells us which bay kinds this car may take (P9), so the page offers
+         only those and the list it asks for is the list the reservation will accept. */
+      var kind = pref.kind || '', kinds = [], kindsBox = h('div');
+      function carNow() { return cars.filter(function (c) { return String(c.id) === String(veh.value); })[0]; }
+      function drawKinds() {
+        var car = carNow() || {};
+        kinds = car.kinds || [];
+        if (kinds.indexOf(kind) < 0) kind = '';
+        K.clear(kindsBox);
+        kindsBox.appendChild(K.field(T('Bay'), PS.chips([['', T('All')]].concat(kinds.map(function (k) { return [k, T(PS.KIND[k] || k)]; })), kind, function (v) { kind = v; load(); })));
+        if (window.I18N) I18N.apply();
+      }
       function span() {
         var s = date.value + ' ' + time.value, e = new Date(s.replace(' ', 'T') + ':00'); e.setHours(e.getHours() + parseInt(dur.value, 10));
         return {starts: s, ends: e.getFullYear() + '-' + pad(e.getMonth() + 1) + '-' + pad(e.getDate()) + ' ' + pad(e.getHours()) + ':' + pad(e.getMinutes())};
@@ -113,8 +125,8 @@
         }).catch(function (e) { K.clear(priceBox); priceBox.appendChild(h('div', {class: 'alert bad'}, K.icon('alert', 16), e.message)); });
       }
       function load() {
-        var sp = span(), car = cars.filter(function (c) { return String(c.id) === String(veh.value); })[0];
-        PS.get('bays/available', {level: lvl.value, kind: '', starts: sp.starts, ends: sp.ends, vehicle: veh.value}).then(function (b) {
+        var sp = span();
+        PS.get('bays/available', {level: lvl.value, kind: kind, starts: sp.starts, ends: sp.ends, vehicle: veh.value}).then(function (b) {
           bays = b; if (!b.some(function (x) { return x.id === pick; })) pick = 0;
           K.clear(mapBox);
           if (!b.length) { mapBox.appendChild(PS.empty('map', T('No bay free for that time'), T('Try another time or level.'))); price(); return; }
@@ -122,16 +134,16 @@
           Object.keys(byLevel).forEach(function (code) { mapBox.appendChild(h('h4', {style: {margin: '10px 0 6px'}}, code + ' - ' + byLevel[code].length + ' ' + T('free'))); mapBox.appendChild(PS.bayMap(byLevel[code].map(function (x) { return Object.assign({}, x, {view: 'free'}); }), {pickId: pick, onPick: function (x) { pick = x.id; load2(); }})); });
           mapBox.appendChild(h('div', {style: {marginTop: '10px'}}, PS.mapLegend()));
           price(); if (window.I18N) I18N.apply();
-          void car;
         }).catch(function (e) { K.clear(mapBox); mapBox.appendChild(h('div', {class: 'alert bad'}, K.icon('alert', 16), e.message)); });
       }
       function load2() { K.clear(mapBox); var keep = pick; load(); pick = keep; }
-      [veh, date, time, dur, lvl].forEach(function (el) { el.onchange = load; });
+      veh.onchange = function () { kind = ''; pick = 0; drawKinds(); load(); };
+      [date, time, dur, lvl].forEach(function (el) { el.onchange = load; });
       promo.onchange = price;
       m.appendChild(h('div', {class: 'grid cols-main'},
-        K.card(T('When and where'), h('div', {class: 'stack'}, h('div', {class: 'form-grid'}, K.field(T('Car'), veh), K.field(T('Day'), date), K.field(T('Arrive at'), time), K.field(T('Stay'), dur), K.field(T('Level'), lvl)), mapBox)),
+        K.card(T('When and where'), h('div', {class: 'stack'}, h('div', {class: 'form-grid'}, K.field(T('Car'), veh), K.field(T('Day'), date), K.field(T('Arrive at'), time), K.field(T('Stay'), dur), K.field(T('Level'), lvl)), kindsBox, mapBox)),
         K.card(T('Your price'), h('div', {class: 'stack'}, K.field(T('Promo code'), promo), priceBox))));
-      load();
+      drawKinds(); load();
     }).catch(K.fail);
   };
 

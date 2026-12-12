@@ -55,7 +55,8 @@ def build_routes(hub: ParkSenseHub) -> dict[str, Route]:
         "/api/vehicle/add": lambda q, b: hub.add_vehicle(me(q, b), b),
         "/api/vehicle/remove": lambda q, b: hub.remove_vehicle(me(q, b), _int(b.get("id"))),
         "/api/promo/check": lambda q, b: hub.check_promo(q.get("code", "")) or {"percent": 0},
-        "/api/bays/available": lambda q, b: hub.available_bays(_int(q.get("level")), q.get("kind", "standard"), q.get("starts", ""), q.get("ends", ""), _int(q.get("vehicle"))),
+        # no kind means every kind the vehicle may take (P9); the page sends one when the driver picks it
+        "/api/bays/available": lambda q, b: hub.available_bays(_int(q.get("level")), q.get("kind", ""), q.get("starts", ""), q.get("ends", ""), _int(q.get("vehicle"))),
         "/api/reserve/price": lambda q, b: hub.price_reservation(hub.vehicle(_int(q.get("vehicle"))), q.get("starts", ""), q.get("ends", ""), hub.check_promo(q.get("promo", ""))),
         "/api/reserve": lambda q, b: hub.reserve(me(q, b), b),
         "/api/reservations": lambda q, b: hub.reservations(me(q, b), q.get("status", "")),
