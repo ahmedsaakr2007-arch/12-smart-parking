@@ -21,6 +21,7 @@ import time
 import unittest
 import urllib.error
 import urllib.request
+from datetime import datetime, timedelta
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PROJECT = os.path.dirname(HERE)
@@ -138,6 +139,69 @@ class SmokeTest(ServerFixture, unittest.TestCase):
         self.assertIsNotNone(script_src, policy)
         self.assertNotIn("unsafe-inline", script_src.group(1), "inline script is still allowed")
         self.assertIn('nonce="%s"' % found.group(1), page)
+
+    def cars_by_bay_kind(self) -> dict[str, tuple[int, int, str]]:
+        """One driver car per bay kind the booking page has to offer: EV, motorcycle, van."""
+        wanted = ("ev", "motorcycle", "van")
+        found: dict[str, tuple[int, int, str]] = {}
+        for uid in range(9, 45):
+            for v in json.loads(self.get("/api/vehicles?u=%d" % uid)):
+                for kind in wanted:
+                    if kind not in found and kind in (v.get("kinds") or []):
+                        found[kind] = (uid, v["id"], v["plate"])
+            if len(found) == len(wanted):
+                break
+        self.assertEqual(sorted(found), sorted(wanted), "the sample garage has no car of every kind")
+        return found
+
+    @unittest.skipIf(sync_playwright is None, "Playwright is not installed")
+    def test_a_driver_books_a_bay_of_the_kind_their_car_needs_from_the_page(self):
+        """A car that needs an EV, motorcycle or van bay can pick one on the page and book it.
+
+        The booking page does the whole job: the bay type comes from the page, the list it
+        asks for is what the car may take, and the reservation goes through without a
+        hand-built request.
+        """
+        assert sync_playwright is not None
+        cases = self.cars_by_bay_kind()
+        day = (datetime.now() + timedelta(days=1)).strftime("%Y-%m-%d")
+        with sync_playwright() as pw:
+            exe = next((c for c in (os.environ.get("CHROME_PATH"), "/usr/bin/google-chrome") if c and os.path.exists(c)), None)
+            try:
+                browser = pw.chromium.launch(executable_path=exe, args=["--no-sandbox"])
+            except Exception as exc:                       # no browser installed: skip, do not fail
+                self.skipTest(f"no browser available: {exc}".splitlines()[0])
+            for kind, label in (("ev", "EV charging"), ("motorcycle", "Motorcycle"), ("van", "Van")):
+                uid, vid, plate = cases[kind]
+                ctx = browser.new_context(viewport={"width": 1400, "height": 1000})
+                ctx.add_init_script(f"localStorage.setItem('ps_u','{uid}');localStorage.setItem('ps_mode','d')")
+                page = ctx.new_page()
+                errors: list[str] = []
+                page.on("pageerror", lambda e: errors.append(str(e)))
+                page.goto(f"http://127.0.0.1:{self.port}/#/d/book")
+                page.wait_for_selector("#content .form-grid select", timeout=15000)
+                page.wait_for_timeout(400)
+                page.select_option("#content .form-grid select", value=str(vid))
+                page.eval_on_selector("#content input[type=date]", "(el, v) => { el.value = v; el.dispatchEvent(new Event('change', {bubbles: true})); }", day)
+                page.eval_on_selector("#content input[type=time]", "(el, v) => { el.value = v; el.dispatchEvent(new Event('change', {bubbles: true})); }", "09:00")
+                page.wait_for_selector("#content .chips button", timeout=15000)
+                page.wait_for_timeout(900)
+                chips = page.eval_on_selector_all("#content .chips button", "els => els.map(e => e.textContent.trim())")
+                self.assertIn(label, chips, f"{plate}: the page offered the bay types {chips}")
+                page.click(f"#content .chips button:has-text('{label}')")
+                page.wait_for_timeout(1200)
+                titles = page.eval_on_selector_all(".bays .bay", "els => els.map(e => e.getAttribute('title'))")
+                self.assertTrue(titles, f"{plate}: the page offered no {label} bay")
+                self.assertTrue(all(f" - {label} - " in t for t in titles), f"{plate}: offered a bay of another kind: {titles[:5]}")
+                page.click(".bays .bay")
+                page.wait_for_selector("button:has-text('Pay and reserve')", timeout=15000)
+                page.click("button:has-text('Pay and reserve')")
+                page.wait_for_selector(".toast", timeout=15000)
+                message = page.inner_text(".toast")
+                self.assertTrue(message.startswith("Reserved"), f"{plate}: {message}")
+                self.assertEqual(errors, [], f"{plate}: the page raised {errors}")
+                ctx.close()
+            browser.close()
 
     @unittest.skipIf(sync_playwright is None, "Playwright is not installed")
     def test_every_page_opens_without_errors(self):
