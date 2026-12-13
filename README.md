@@ -56,7 +56,3 @@ The four design diagrams for the project, drawn before the build, are in `docs/`
 ![Activity diagram](docs/02-activity-diagram.png)
 ![Sequence diagram](docs/03-sequence-diagram.png)
 ![Data flow diagram](docs/04-data-flow-diagram.png)
-
-## Licence
-
-MIT, in [LICENSE](LICENSE).
