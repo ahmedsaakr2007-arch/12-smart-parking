@@ -63,7 +63,7 @@ html.dark .logo { background: #71BCFF; color: #0A1A33; }
 .dhead .whoami { display: flex; align-items: center; gap: 8px; background: var(--bar-soft); color: var(--bar-ink); border: 0; border-radius: 999px; padding: 4px 12px 4px 4px; cursor: pointer; font-weight: 700; }
 .dhead .bell { position: relative; } .dhead .bell .count { position: absolute; top: 0; inset-inline-end: 0; background: var(--accent); color: var(--on-accent); font-size: 10.5px; font-weight: 800; border-radius: 999px; padding: 0 5px; }
 .dmain { max-width: 1180px; margin: 0 auto; padding: 22px 20px 70px; }
-@media (max-width: 800px) { .dhead-in { flex-wrap: wrap; gap: 8px; padding: 8px 12px; } .dhead nav { order: 3; flex-basis: 100%; } .dhead .whoami span { display: none; } .dmain { padding: 14px 12px 50px; } }
+@media (max-width: 800px) { .dhead-in { flex-wrap: wrap; gap: 8px; padding: 8px 12px; } .dhead nav { order: 3; flex-basis: 100%; } .dhead .whoami span:not(.avatar) { display: none; } .dmain { padding: 14px 12px 50px; } }
 .hero { background: #135AFF; color: #FFFFFF; border-radius: 16px; padding: 26px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 20px; align-items: center; }
 .hero h2, .hero h3, .hero p, .hero small { color: #FFFFFF; } .hero h2 { font-size: 30px; margin-bottom: 6px; } .hero p { opacity: .95; }
 .hero .btn.white { background: #FFFFFF; color: #135AFF; } .hero .btn.white:hover { background: #DCE8FF; }
