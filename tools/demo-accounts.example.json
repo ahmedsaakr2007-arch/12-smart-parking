@@ -1,0 +1,14 @@
+[
+  {
+    "email": "driver@example.com",
+    "user_id": 9,
+    "role": "driver",
+    "password_env": "PS_DEMO_PASSWORD_DRIVER"
+  },
+  {
+    "email": "attendant@example.com",
+    "user_id": 3,
+    "role": "attendant",
+    "password_env": "PS_DEMO_PASSWORD_STAFF"
+  }
+]
