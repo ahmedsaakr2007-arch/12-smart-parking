@@ -405,6 +405,33 @@ class SignInTest(ServerFixture, unittest.TestCase):
         with urllib.request.urlopen(after, timeout=30) as resp:
             self.assertEqual(json.loads(resp.read())["role"], "manager")
 
+    @unittest.skipIf(sync_playwright is None, "Playwright is not installed")
+    def test_an_expired_access_token_is_renewed_instead_of_signing_the_person_out(self):
+        """A session outlives the access token's hour: the page renews it and repeats the call."""
+        assert sync_playwright is not None
+        with sync_playwright() as pw:
+            exe = next((c for c in (os.environ.get("CHROME_PATH"), "/usr/bin/google-chrome") if c and os.path.exists(c)), None)
+            try:
+                browser = pw.chromium.launch(executable_path=exe, args=["--no-sandbox"])
+            except Exception as exc:
+                self.skipTest(f"no browser available: {exc}".splitlines()[0])
+            ctx = browser.new_context()
+            page = ctx.new_page()
+            self.sign_in(page, "driver")
+            before = page.evaluate("JSON.parse(localStorage.getItem('ps_session')).access")
+            # the access token the page holds is no longer one the project knows
+            page.evaluate("() => { const s = JSON.parse(localStorage.getItem('ps_session'));"
+                          " s.access = 'expired-access-token'; localStorage.setItem('ps_session', JSON.stringify(s)); }")
+            page.goto(f"http://127.0.0.1:{self.port}/#/d/wallet")
+            page.wait_for_selector("#content", timeout=20000)
+            page.wait_for_timeout(800)
+            after = page.evaluate("JSON.parse(localStorage.getItem('ps_session')).access")
+            self.assertIsNone(page.query_selector(".signin"), "the person was signed out instead of renewed")
+            self.assertNotEqual(after, "expired-access-token", "the access token was not renewed")
+            self.assertNotEqual(after, before, "the access token did not change")
+            ctx.close()
+            browser.close()
+
     def test_the_page_carries_the_project_settings_and_no_privileged_key(self):
         page = urllib.request.urlopen(f"http://127.0.0.1:{self.port}/", timeout=30).read().decode("utf-8")
         self.assertIn("window.PS_SUPABASE=", page)

@@ -101,7 +101,19 @@
      access token. Two refusals are not something a person can fix from inside the app:
      a session that is gone, and a sign-in service that cannot answer. Those go to the
      sign-in screen; everything else is a toast, as before. */
-  K.api = function (path, body) {
+  function refusal(j, status) {
+    var e = new Error(j.error || 'Request failed');
+    e.rule = j.rule; e.code = j.code; e.status = status;
+    return e;
+  }
+
+  /* Every call carries the run token and, once someone is signed in, the session's
+     access token. An access token lives an hour, so a refusal that says the session is
+     gone first tries to renew it and repeats the call once; only if that fails does the
+     person see the sign-in screen. A sign-in service that cannot answer stops the app
+     instead. A person who is not linked, or is blocked, is left to the caller, which
+     shows the message for that case. */
+  function send(path, body, mayRenew) {
     var headers = {'X-PS-Token': window.PS_TOKEN || ''};
     var token = window.PS && window.PS.auth ? window.PS.auth.token() : '';
     if (token) headers.Authorization = 'Bearer ' + token;
@@ -109,17 +121,24 @@
       : {method: 'POST', headers: Object.assign({'Content-Type': 'application/json'}, headers), body: JSON.stringify(body)};
     return fetch('/api/' + path, opts).then(function (r) {
       return r.json().then(function (j) {
-        if (!r.ok) {
-          var e = new Error(j.error || 'Request failed');
-          e.rule = j.rule; e.code = j.code; e.status = r.status;
-          if (j.code === 'sign_in_required' && window.PS && PS.onSignedOut) PS.onSignedOut();
-          if (j.code === 'unavailable' && window.PS && PS.showUnavailable) PS.showUnavailable(document.getElementById('root'));
-          throw e;
+        if (r.ok) return j;
+        var e = refusal(j, r.status);
+        var gone = j.code === 'sign_in_required';
+        if (gone && mayRenew && window.PS && PS.auth && PS.auth.session()) {
+          return PS.auth.refresh().then(function (ok) {
+            if (ok) return send(path, body, false);
+            if (PS.onSignedOut) PS.onSignedOut();
+            throw e;
+          });
         }
-        return j;
+        if (gone && window.PS && PS.onSignedOut) PS.onSignedOut();
+        if (j.code === 'unavailable' && window.PS && PS.showUnavailable) PS.showUnavailable(document.getElementById('root'));
+        throw e;
       });
     });
-  };
+  }
+
+  K.api = function (path, body) { return send(path, body, true); };
   K.fail = function (e) { K.toast(e && e.message ? e.message : String(e), 'error'); };
 
   /* -------------------------------------------------------------- toasts */
