@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import json
 import threading
+import time
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
@@ -34,6 +35,8 @@ class FakeSupabase:
         self.tokens: dict[str, str] = {}
         self.refresh: dict[str, str] = {}
         self.mode = "ok"
+        self.token_delay = 0.0      # seconds the token endpoint holds a request open
+        self.token_hits = 0         # how many times the token endpoint was entered
         self.calls: list[str] = []
         self._server: ThreadingHTTPServer | None = None
         self._thread: threading.Thread | None = None
@@ -127,6 +130,9 @@ class FakeSupabase:
                 path = urlparse(self.path).path
                 query = parse_qs(urlparse(self.path).query)
                 if path == "/auth/v1/token":
+                    fake.token_hits += 1
+                    if fake.token_delay:
+                        time.sleep(fake.token_delay)
                     grant = (query.get("grant_type") or [""])[0]
                     body = self._body()
                     if grant == "password":
