@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from datetime import timedelta
 from typing import Any
 
@@ -16,9 +17,12 @@ class ParkSenseHub(BookingMixin, ParkingMixin):
         self.db = db
 
     # ------------------------------------------------------------ who and lookups
-    def who(self) -> dict[str, Any]:
-        users = self.db.rows("SELECT id, name, title, role, tier, wallet FROM users ORDER BY CASE role WHEN 'manager' THEN 0 WHEN 'attendant' THEN 1 ELSE 2 END, id")
-        return {"staff": [u for u in users if u["role"] != "driver"], "drivers": [u for u in users if u["role"] == "driver"][:40]}
+    def signed_in_person(self, uid: int) -> dict[str, Any]:
+        """The signed-in person as the page needs them: no phone, no flags, no key material."""
+        row = self.db.row("SELECT id, name, email, role, title, wallet, tier FROM users WHERE id = ?", [uid])
+        self.need(row is not None, "Please sign in.")
+        assert row is not None
+        return row
 
     def lookups(self) -> dict[str, Any]:
         return {"levels": self.db.rows("SELECT * FROM levels ORDER BY code"), "rates": self.db.rows("SELECT * FROM rates ORDER BY id"), "gates": self.db.rows("SELECT * FROM gates ORDER BY kind, lane"),
@@ -129,6 +133,31 @@ class ParkSenseHub(BookingMixin, ParkingMixin):
         self.need(field in ("blocked", "disabled_permit"), "Unknown field.")
         self.db.update("users", uid, {field: 1 if value else 0})
         self.log(actor, "user." + field, str(uid), str(value))
+        return {"ok": True}
+
+    def link_sign_in(self, actor: int, uid: int, auth_uid: str) -> dict[str, Any]:
+        """Point one person's row at the sign-in identity provisioned for them.
+
+        This only writes the link. Creating the identity needs a privileged key, which
+        this app does not hold and must never hold: tools/provision_accounts.py does
+        that on the owner's machine. An id that already belongs to someone else is
+        refused rather than moved, so a mistake cannot quietly take over an account.
+        """
+        self.need(self.is_manager(actor), "Only a manager can change an account.")
+        value = str(auth_uid or "").strip()
+        self.need(re.fullmatch(r"[0-9A-Za-z_-]{8,64}", value) is not None, "That is not a sign-in id.")
+        self.need(self.db.row("SELECT id FROM users WHERE id = ?", [uid]) is not None, "Person not found.")
+        taken = self.db.row("SELECT id FROM users WHERE auth_uid = ? AND id <> ?", [value, uid])
+        self.need(taken is None, "That sign-in id is already linked to another person.")
+        self.db.update("users", uid, {"auth_uid": value})
+        self.log(actor, "user.signin_link", str(uid), "linked")
+        return {"ok": True}
+
+    def unlink_sign_in(self, actor: int, uid: int) -> dict[str, Any]:
+        """Take the sign-in away from one person, without touching anyone else."""
+        self.need(self.is_manager(actor), "Only a manager can change an account.")
+        self.db.update("users", uid, {"auth_uid": None})
+        self.log(actor, "user.signin_link", str(uid), "unlinked")
         return {"ok": True}
 
     def save_rates(self, actor: int, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:

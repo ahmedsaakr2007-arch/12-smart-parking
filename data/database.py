@@ -49,6 +49,18 @@ class Database:
 
     reset = init_schema
 
+    def ensure_columns(self) -> None:
+        """Bring a database that already exists up to the schema this build expects.
+
+        schema.sql drops and recreates, which is right for the sample data but would
+        throw away a database that is already there. A missing column is added instead,
+        and a second run finds nothing to do.
+        """
+        columns = {row["name"] for row in self.rows("PRAGMA table_info(users)")}
+        if columns and "auth_uid" not in columns:
+            self.run("ALTER TABLE users ADD COLUMN auth_uid TEXT")
+            self.run("CREATE UNIQUE INDEX IF NOT EXISTS ix_users_auth_uid ON users(auth_uid)")
+
     # ------------------------------------------------------------ helpers
     def rows(self, sql: str, args: Iterable[Any] = ()) -> list[dict[str, Any]]:
         return [dict(r) for r in self.connect().execute(sql, tuple(args)).fetchall()]

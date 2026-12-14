@@ -19,7 +19,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any, Callable
 from urllib.parse import parse_qs, urlparse
 
-from logic.exceptions import ValidationError
+from logic.exceptions import IdentityError, ValidationError
 
 if getattr(sys, "frozen", False):
     WEB_DIR = os.path.join(getattr(sys, "_MEIPASS"), "web")
@@ -29,15 +29,20 @@ Handler = Callable[[dict, dict], Any]
 _LOCK = threading.Lock()
 MAX_BODY = 1_000_000
 TOKEN_MARK = b"<!--PS_TOKEN-->"
-def security_headers(nonce: str | None = None) -> tuple[tuple[str, str], ...]:
-    """Headers sent with every response; the page response also carries a script nonce."""
+def security_headers(nonce: str | None = None, connect: str = "") -> tuple[tuple[str, str], ...]:
+    """Headers sent with every response; the page response also carries a script nonce.
+
+    ``connect`` is the sign-in project's origin. It is the only host the page may talk
+    to, and it is empty when the app has not been told where its project is.
+    """
     script = "script-src 'self'" + (" 'nonce-%s'" % nonce if nonce else "")
+    sources = "connect-src 'self'" + (" " + connect if connect else "")
     return (
         ("X-Content-Type-Options", "nosniff"),
         ("X-Frame-Options", "DENY"),
         ("Referrer-Policy", "no-referrer"),
         ("Content-Security-Policy",
-         "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; %s; frame-ancestors 'none'" % script),
+         "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; %s; %s; frame-ancestors 'none'" % (script, sources)),
     )
 
 
@@ -58,15 +63,23 @@ def resolve_static(root: str, path: str) -> str | None:
     return full
 
 
-def page_with_token(data: bytes, token: str) -> tuple[bytes, str]:
-    """Put the run token in the page as a quoted string, and nonce every inline script.
+def page_with_token(data: bytes, token: str, page_config: dict | None = None) -> tuple[bytes, str]:
+    """Put the run token and the project settings in the page, and nonce every inline script.
 
-    The token is written with json.dumps and the angle brackets are escaped, so it can
-    never end the string or the script element it sits in.
+    Both are written with json.dumps and the angle brackets are escaped, so neither can
+    end the string or the script element it sits in. The page settings carry the project
+    URL and the public anon key, never a privileged key, and never reach the repository:
+    they are read from the machine's environment when the app starts.
     """
     nonce = secrets.token_urlsafe(16)
-    literal = json.dumps(token).replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
-    script = ('<script nonce="%s">window.PS_TOKEN=%s;</script>' % (nonce, literal)).encode("utf-8")
+
+    def literal_of(value: Any) -> str:
+        return (json.dumps(value).replace("<", "\\u003c").replace(">", "\\u003e")
+                .replace("&", "\\u0026"))
+
+    literal = literal_of(token)
+    script = ('<script nonce="%s">window.PS_TOKEN=%s;window.PS_SUPABASE=%s;</script>'
+              % (nonce, literal, literal_of(page_config) if page_config else "null")).encode("utf-8")
     if TOKEN_MARK in data:
         data = data.replace(TOKEN_MARK, script)
     elif b"</head>" in data:                       # a page built before the marker existed
@@ -76,12 +89,15 @@ def page_with_token(data: bytes, token: str) -> tuple[bytes, str]:
     return data.replace(b"<script>", ('<script nonce="%s">' % nonce).encode("utf-8")), nonce
 
 
-def make_server(routes: dict[str, Handler], host: str, port: int, token: str | None = None) -> ThreadingHTTPServer:
+def make_server(routes: dict[str, Handler], host: str, port: int, token: str | None = None,
+                page_config: dict | None = None) -> ThreadingHTTPServer:
     """Build the server. ``routes`` maps ``/api/name`` to ``fn(query, body)``.
 
     Every ``/api`` call must carry the per-run token that the served page embeds,
     and requests that arrive with a foreign ``Origin`` are refused. The token is
-    regenerated on each start, so it never survives a restart.
+    regenerated on each start, so it never survives a restart. Who the caller is comes
+    from the ``Authorization`` header, which is put on the request as ``_auth`` and
+    handed to the routes; a ``_auth`` a caller writes in the URL is overwritten.
     """
     token = token or secrets.token_urlsafe(32)
 
@@ -97,10 +113,15 @@ def make_server(routes: dict[str, Handler], host: str, port: int, token: str | N
             self.send_header("Content-Type", ctype)
             self.send_header("Content-Length", str(len(payload)))
             self.send_header("Cache-Control", "no-store")
-            for name, value in security_headers(nonce):
+            for name, value in security_headers(nonce, getattr(self.server, "connect_origin", "")):
                 self.send_header(name, value)
             self.end_headers()
             self.wfile.write(payload)
+
+        def _bearer(self) -> str:
+            """The access token this request carries, or an empty string."""
+            value = self.headers.get("Authorization") or ""
+            return value[7:].strip() if value[:7].lower() == "bearer " else ""
 
         def _same_origin(self) -> bool:
             """Refuse a request that carries an Origin other than this app's own.
@@ -138,6 +159,8 @@ def make_server(routes: dict[str, Handler], host: str, port: int, token: str | N
                 self._json(404, {"error": "Unknown action"})
                 return
             query = {k: v[0] for k, v in parse_qs(url.query).items()}
+            query.pop("_auth", None)
+            query["_auth"] = self._bearer()
             body: dict = {}
             if method == "POST":
                 raw_len = self.headers.get("Content-Length") or ""
@@ -154,6 +177,9 @@ def make_server(routes: dict[str, Handler], host: str, port: int, token: str | N
             try:
                 with _LOCK:
                     result = handler(query, body)
+            except IdentityError as exc:
+                self._json(exc.http_status, {"error": exc.message, "code": exc.code})
+                return
             except ValidationError as exc:
                 self._json(400, {"error": str(exc), "rule": getattr(exc, "rule", "")})
                 return
@@ -182,7 +208,7 @@ def make_server(routes: dict[str, Handler], host: str, port: int, token: str | N
                 data = fh.read()
             nonce = None
             if full == os.path.join(os.path.realpath(WEB_DIR), "index.html"):
-                data, nonce = page_with_token(data, token)
+                data, nonce = page_with_token(data, token, getattr(self.server, "page_config", None))
             self._send(200, data, ctype, nonce)
 
         def do_POST(self) -> None:
@@ -197,4 +223,6 @@ def make_server(routes: dict[str, Handler], host: str, port: int, token: str | N
     if bound_host in ("127.0.0.1", "::1", "0.0.0.0", "::", ""):
         names |= {"127.0.0.1", "localhost", "[::1]"}
     server.allowed_origins = frozenset("http://%s:%d" % (name, bound_port) for name in names)
+    server.page_config = page_config
+    server.connect_origin = str((page_config or {}).get("url") or "")
     return server
