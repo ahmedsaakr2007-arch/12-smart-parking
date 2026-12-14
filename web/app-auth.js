@@ -34,18 +34,32 @@
   };
 
   /* ---------------------------------------------------------------- the project */
+  /* Two numbers, both in milliseconds: how long the page waits on the project's auth
+     endpoints, and how long it waits on the app's own API. The first matches the ten
+     seconds the server itself allows when it validates a token, so a paused project fails
+     the same way in both places instead of hanging. */
+  auth.PROJECT_TIMEOUT_MS = 10000;
+  auth.API_TIMEOUT_MS = 15000;
+
   function post(grant, body) {
     var url = String(CFG.url).replace(/\/+$/, '') + '/auth/v1/token?grant_type=' + grant;
+    var ctl = new AbortController();
+    var timer = setTimeout(function () { ctl.abort(); }, auth.PROJECT_TIMEOUT_MS);
     return fetch(url, {
       method: 'POST',
+      signal: ctl.signal,
       headers: {'Content-Type': 'application/json', apikey: CFG.anonKey},
       body: JSON.stringify(body)
     }).then(function (r) {
+      clearTimeout(timer);
       return r.text().then(function (text) {
         var data = null;
         try { data = text ? JSON.parse(text) : null; } catch (e) { data = null; }
         return {status: r.status, data: data};
       });
+    }, function (err) {
+      clearTimeout(timer);
+      throw err;
     });
   }
 
@@ -78,15 +92,25 @@
 
   /* A new access token from the refresh token. Used when the server says the session
      has expired; if it cannot be renewed the person signs in again. */
+  /* One renewal per session, not one per failed request: a page that fires six requests
+     on load and finds the token expired must not post six renewals at a paused project.
+     The first caller starts the renewal and everyone else waits on the same promise. */
+  var renewing = null;
   auth.refresh = function () {
+    if (renewing) return renewing;
     var s = read();
     if (!s || !s.refresh || !CFG) return Promise.resolve(false);
-    return post('refresh_token', {refresh_token: s.refresh}).then(function (answer) {
+    renewing = post('refresh_token', {refresh_token: s.refresh}).then(function (answer) {
+      renewing = null;
       if (answer.status !== 200 || !answer.data || !answer.data.access_token) return false;
       var d = answer.data;
       write({access: d.access_token, refresh: d.refresh_token || s.refresh, expires_in: d.expires_in || 3600, at: Date.now()});
       return true;
-    }).catch(function () { return false; });
+    }, function () {
+      renewing = null;
+      return false;
+    });
+    return renewing;
   };
 
   /* ---------------------------------------------------------------- the words */

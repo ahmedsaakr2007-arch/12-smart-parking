@@ -119,7 +119,12 @@
     if (token) headers.Authorization = 'Bearer ' + token;
     var opts = body === undefined ? {headers: headers}
       : {method: 'POST', headers: Object.assign({'Content-Type': 'application/json'}, headers), body: JSON.stringify(body)};
+    var limit = (window.PS && PS.auth && PS.auth.API_TIMEOUT_MS) || 15000;
+    var ctl = new AbortController();
+    var timer = setTimeout(function () { ctl.abort(); }, limit);
+    opts.signal = ctl.signal;
     return fetch('/api/' + path, opts).then(function (r) {
+      clearTimeout(timer);
       return r.json().then(function (j) {
         if (r.ok) return j;
         var e = refusal(j, r.status);
@@ -135,6 +140,12 @@
         if (j.code === 'unavailable' && window.PS && PS.showUnavailable) PS.showUnavailable(document.getElementById('root'));
         throw e;
       });
+    }, function (err) {
+      clearTimeout(timer);
+      var late = new Error('The app did not answer in time.');
+      late.code = 'unavailable';
+      if (window.PS && PS.showUnavailable) PS.showUnavailable(document.getElementById('root'));
+      throw late;
     });
   }
 

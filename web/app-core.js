@@ -153,7 +153,7 @@
     if (!me) return;
     var m = K.modal(PS.T('Signed in'), h('div', {class: 'stack'},
       h('div', {class: 'row', style: {gap: '12px', alignItems: 'center'}}, K.avatar(me.name, 44),
-        h('div', null, h('b', null, me.name), h('small', {class: 'muted'}, me.title || PS.T(me.role)))),
+        h('div', {class: 'acct-who'}, h('b', null, me.name), h('small', {class: 'muted'}, me.title || PS.T(me.role)))),
       me.email ? h('p', {class: 'muted'}, me.email) : null),
       [K.btn(PS.T('Close'), 'ghost', function () { m.close(); }),
        K.btn(PS.T('Sign out'), 'primary', function () { m.close(); PS.signOut(); }, 'logout')]);
