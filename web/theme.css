@@ -200,9 +200,10 @@ input:disabled, select:disabled, textarea:disabled { background: var(--head); co
 .lvl .entry-note { display: block; margin-top: 6px; line-height: 1.35; text-align: left; }
 
 /* ------------------------------------------------ sign-in */
-.signin { min-height: 100vh; display: grid; place-items: center; padding: 24px 16px; background: var(--page-bg); color: var(--ink); }
-.signin-in { width: 100%; max-width: 420px; display: grid; gap: 18px; }
-.signin .brand { display: flex; align-items: center; gap: 10px; font-weight: 900; font-size: 22px; color: var(--ink); }
+.signin { min-height: 100vh; display: flex; flex-direction: column; background: var(--page-bg); color: var(--ink); }
+.signin-top { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px; width: 100%; max-width: 460px; margin: 0 auto; padding: 14px 16px 6px; }
+.signin-in { display: flex; flex-direction: column; width: 100%; max-width: 460px; margin: 0 auto; padding: 6px 16px 28px; }
+.signin .brand { display: flex; align-items: center; gap: 10px; font-weight: 900; font-size: 21px; color: var(--ink); }
 .signin .brand .logo { background: var(--accent); color: var(--on-accent); }
 .signin-card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 22px; box-shadow: var(--shadow); display: grid; gap: 14px; }
 .signin-lead { font-size: 17px; font-weight: 800; }
@@ -212,7 +213,8 @@ input:disabled, select:disabled, textarea:disabled { background: var(--head); co
 .signin-err { color: var(--bad-ink); background: var(--bad-bg); border-radius: 10px; padding: 8px 10px; font-weight: 600; font-size: 13.5px; }
 .signin-err:empty { display: none; }
 .signin-note { color: var(--muted); font-size: 12.5px; }
-.signin-tools { display: flex; gap: 10px; align-items: center; justify-content: space-between; }
+.signin-tools { display: flex; gap: 8px; align-items: center; }
+.signin-tools select.lang { max-width: 150px; }
 .signin-panel { border-radius: 12px; padding: 12px 14px; display: grid; gap: 8px; }
 .signin-panel p { font-size: 13.5px; line-height: 1.5; }
 .signin-panel-head { display: flex; gap: 8px; align-items: center; font-size: 14.5px; }

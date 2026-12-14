@@ -106,9 +106,16 @@
   function homeFor(role) { return role === 'driver' ? 'd/home' : role === 'manager' ? 'o/dashboard' : 'o/console'; }
 
   /* ---------------------------------------------------------------- the screens */
+  /* The brand and the two controls a person reaches for first sit in a bar at the top,
+     where a phone's thumb and a bilingual reader both look. The form starts under it, so
+     the Sign in button is on the first screen at 390 px. In Arabic the bar mirrors: the
+     brand on the right, the language and theme on the left. */
   function shell(inner) {
-    return h('div', {class: 'signin'}, h('div', {class: 'signin-in'},
-      h('div', {class: 'brand'}, h('span', {class: 'logo'}, 'P'), 'ParkSense'), inner));
+    return h('div', {class: 'signin'},
+      h('div', {class: 'signin-top'},
+        h('div', {class: 'brand'}, h('span', {class: 'logo'}, 'P'), h('span', {class: 'brandname'}, 'ParkSense')),
+        tools()),
+      h('div', {class: 'signin-in'}, inner));
   }
 
   function tools() {
@@ -131,7 +138,7 @@
     function say(text) { K.clear(err); if (text) err.appendChild(h('span', null, PS.T(text))); }
 
     if (!CFG) {
-      root.appendChild(shell(h('div', {class: 'signin-card'}, panel('unavailable', SAY.unconfigured, null), tools())));
+      root.appendChild(shell(h('div', {class: 'signin-card'}, panel('unavailable', SAY.unconfigured, null))));
       if (window.I18N) I18N.apply();
       return;
     }
@@ -179,8 +186,7 @@
       h('p', {class: 'signin-lead'}, PS.T('Sign in to the garage.')),
       notice ? panel(notice === 'unavailable' ? 'unavailable' : 'notice', SAY[NOTICE[notice] || notice] || '', null) : null,
       form,
-      h('p', {class: 'signin-note'}, PS.T('Sample garage. Demo data only.')),
-      tools());
+      h('p', {class: 'signin-note'}, PS.T('Sample garage. Demo data only.')));
     root.appendChild(shell(card));
     if (window.I18N) I18N.apply();
     if (!notice) email.focus();
@@ -196,7 +202,7 @@
     root.appendChild(shell(h('div', {class: 'signin-card'},
       panel('unavailable', SAY.unavailable, function () {
         if (PS.auth.session()) PS.enter(); else PS.signInScreen(root);
-      }), tools())));
+      }))));
     if (window.I18N) I18N.apply();
   };
 
