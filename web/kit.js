@@ -97,13 +97,25 @@
   K.registerIcon = function (name, d) { ICONS[name] = d; };
 
   /* ---------------------------------------------------------------- API */
+  /* Every call carries the run token and, once someone is signed in, the session's
+     access token. Two refusals are not something a person can fix from inside the app:
+     a session that is gone, and a sign-in service that cannot answer. Those go to the
+     sign-in screen; everything else is a toast, as before. */
   K.api = function (path, body) {
-    var tok = {'X-PS-Token': window.PS_TOKEN || ''};
-    var opts = body === undefined ? {headers: tok} : {method: 'POST', headers: {'Content-Type': 'application/json', 'X-PS-Token': window.PS_TOKEN || ''},
-      body: JSON.stringify(body)};
+    var headers = {'X-PS-Token': window.PS_TOKEN || ''};
+    var token = window.PS && window.PS.auth ? window.PS.auth.token() : '';
+    if (token) headers.Authorization = 'Bearer ' + token;
+    var opts = body === undefined ? {headers: headers}
+      : {method: 'POST', headers: Object.assign({'Content-Type': 'application/json'}, headers), body: JSON.stringify(body)};
     return fetch('/api/' + path, opts).then(function (r) {
       return r.json().then(function (j) {
-        if (!r.ok) { var e = new Error(j.error || 'Request failed'); e.rule = j.rule; throw e; }
+        if (!r.ok) {
+          var e = new Error(j.error || 'Request failed');
+          e.rule = j.rule; e.code = j.code; e.status = r.status;
+          if (j.code === 'sign_in_required' && window.PS && PS.onSignedOut) PS.onSignedOut();
+          if (j.code === 'unavailable' && window.PS && PS.showUnavailable) PS.showUnavailable(document.getElementById('root'));
+          throw e;
+        }
         return j;
       });
     });
