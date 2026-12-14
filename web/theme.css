@@ -208,7 +208,7 @@ input:disabled, select:disabled, textarea:disabled { background: var(--head); co
 .signin-card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 22px; box-shadow: var(--shadow); display: grid; gap: 14px; }
 .signin-lead { font-size: 17px; font-weight: 800; }
 .signin-form { display: grid; gap: 12px; }
-.signin-form input { width: 100%; }
+.signin-form input { width: 100%; direction: ltr; text-align: left; }
 .signin-go { width: 100%; padding: 11px 16px; }
 .signin-err { color: var(--bad-ink); background: var(--bad-bg); border-radius: 10px; padding: 8px 10px; font-weight: 600; font-size: 13.5px; }
 .signin-err:empty { display: none; }

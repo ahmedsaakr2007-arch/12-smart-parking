@@ -143,10 +143,14 @@
       return;
     }
 
+    /* An email address and a password are Latin text in a left-to-right field, whatever
+       the interface language is: dir=ltr keeps the address reading from the left, keeps
+       the placeholder on the same side as the text that replaces it, and puts the caret
+       at the end of what was typed. The label and the copy around it stay RTL. */
     var email = K.input({type: 'email', name: 'email', autocomplete: 'username', placeholder: 'you@example.com',
-      'aria-label': PS.T('Email'), value: typed.email});
+      dir: 'ltr', 'aria-label': PS.T('Email'), value: typed.email});
     var password = K.input({type: 'password', name: 'password', autocomplete: 'current-password',
-      'aria-label': PS.T('Password'), value: typed.password});
+      dir: 'ltr', 'aria-label': PS.T('Password'), value: typed.password});
     var button = h('button', {class: 'btn primary signin-go', type: 'submit'}, PS.T('Sign in'));
     var form = h('form', {class: 'signin-form', onsubmit: function (e) { e.preventDefault(); submit(); }},
       h('label', {class: 'field'}, h('span', {class: 'field-label'}, PS.T('Email')), email),
