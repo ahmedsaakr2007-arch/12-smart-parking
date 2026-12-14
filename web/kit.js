@@ -130,8 +130,12 @@
         var e = refusal(j, r.status);
         var gone = j.code === 'sign_in_required';
         if (gone && mayRenew && window.PS && PS.auth && PS.auth.session()) {
-          return PS.auth.refresh().then(function (ok) {
-            if (ok) return send(path, body, false);
+          return PS.auth.refresh().then(function (renewed) {
+            if (renewed === true) return send(path, body, false);
+            if (renewed === 'unavailable') {
+              if (PS.showUnavailable) PS.showUnavailable(document.getElementById('root'));
+              throw e;
+            }
             if (PS.onSignedOut) PS.onSignedOut();
             throw e;
           });

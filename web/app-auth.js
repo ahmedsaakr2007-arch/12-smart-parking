@@ -108,7 +108,7 @@
       return true;
     }, function () {
       renewing = null;
-      return false;
+      return 'unavailable';      // the project did not answer: not the same as a refused token
     });
     return renewing;
   };
