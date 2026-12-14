@@ -6,8 +6,9 @@ OK = re.compile(r"^[A-Z][A-Za-z0-9 ,.'!?()/&%:+-]{1,110}$")
 EXTRA = ["Active", "Inactive", "Eligible", "Expired", "Discarded", "Available", "Quarantine", "Reserved"]
 
 
+# The product name is a name, not copy: it is never translated, in any language.
 SKIP = {'ArrowDown', 'ArrowUp', 'Authorization', 'Bearer', 'Content-Type', 'Ctrl K', 'Enter', 'Escape', 'Esc',
-        'GET', 'POST', 'Application', 'English', 'X-PS-Token'}
+        'GET', 'POST', 'Application', 'English', 'ParkSense', 'X-PS-Token'}
 PATH = re.compile(r'^[MLCHVZmlchvz][\d.-]')
 
 
