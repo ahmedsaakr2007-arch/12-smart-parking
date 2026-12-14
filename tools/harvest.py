@@ -6,16 +6,17 @@ OK = re.compile(r"^[A-Z][A-Za-z0-9 ,.'!?()/&%:+-]{1,110}$")
 EXTRA = ["Active", "Inactive", "Eligible", "Expired", "Discarded", "Available", "Quarantine", "Reserved"]
 
 
-SKIP = {'ArrowDown', 'ArrowUp', 'Content-Type', 'Ctrl K', 'Enter', 'Escape', 'Esc', 'GET', 'POST', 'Application', 'English'}
+SKIP = {'ArrowDown', 'ArrowUp', 'Authorization', 'Bearer', 'Content-Type', 'Ctrl K', 'Enter', 'Escape', 'Esc',
+        'GET', 'POST', 'Application', 'English', 'X-PS-Token'}
 PATH = re.compile(r'^[MLCHVZmlchvz][\d.-]')
 
 
 def js_literals(path):
     src = open(path, encoding="utf-8").read()
     for m in re.finditer(r"'((?:[^'\\\n]|\\.)*)'", src):
-        text = m.group(1).replace("\\'", "'")
+        text = m.group(1).replace("\\'", "'").strip()
         if OK.match(text) and not PATH.match(text) and text not in SKIP and not text.isupper() and "  " not in text:
-            yield text.strip()
+            yield text
 
 
 def py_messages():
