@@ -81,6 +81,52 @@ def whoami_via_app(port: int, token: str) -> dict | None:
 WIDTHS = ((390, 844, "phone"), (1280, 900, "desktop"))
 
 
+def account_control(page):
+    """The account button for this role, brought on screen: an operator's is behind the menu."""
+    def find():
+        return page.query_selector(".dhead .whoami") or page.query_selector(".osb .whoami")
+
+    el = find()
+    if el is not None:
+        box = el.bounding_box()
+        width = (page.viewport_size or {}).get("width") or 0
+        if box and width and (box["x"] < 0 or box["x"] + box["width"] > width + 1):
+            menu = page.query_selector(".obar .icon-btn")
+            if menu:
+                menu.click()
+                page.wait_for_timeout(300)
+                el = find()
+    return el
+
+
+def account_target(page) -> dict:
+    """The account button and the initials inside it, measured where a thumb has to hit it.
+
+    At phone width this control is the only way out of the app, so its size and the
+    visibility of the avatar are part of the design, not decoration: the check above
+    proves who is signed in by opening the dialog, and this one proves the thing that
+    opens it can still be reached.
+    """
+    el = account_control(page)
+    if el is None:
+        return {}
+    box = el.bounding_box() or {}
+    av = el.query_selector(".avatar")
+    abox = (av.bounding_box() or {}) if av else {}
+    width = (page.viewport_size or {}).get("width") or 0
+    inside = bool(box and abox) and (abox["x"] >= box["x"] - 1
+                                     and abox["x"] + abox["width"] <= box["x"] + box["width"] + 1
+                                     and abox["y"] >= box["y"] - 1
+                                     and abox["y"] + abox["height"] <= box["y"] + box["height"] + 1)
+    return {"button": box, "avatar": abox, "initials": (av.inner_text().strip() if av else ""),
+            "avatar_inside": inside,
+            "on_screen": bool(box) and box["x"] >= 0 and box["x"] + box["width"] <= width + 1}
+
+
+def describe_box(box: dict) -> str:
+    return "%dx%d" % (round(box.get("width") or 0), round(box.get("height") or 0)) if box else "missing"
+
+
 def account_dialog(page) -> str:
     """Open the account button and return the text of the dialog it shows.
 
@@ -88,11 +134,10 @@ def account_dialog(page) -> str:
     width, so it is what a phone check can rely on. An operator's account button lives in
     the sidebar, which is behind the menu button on a narrow screen.
     """
-    menu = page.query_selector(".obar .icon-btn")
-    if menu:
-        menu.click()
-        page.wait_for_timeout(250)
-    page.click(".dhead .whoami, .osb .whoami", timeout=8000)
+    el = account_control(page)
+    if el is None:
+        raise AssertionError("no account button on the page")
+    el.click()
     page.wait_for_selector(".modal", timeout=8000)
     page.wait_for_timeout(200)
     return page.inner_text(".modal")
@@ -135,6 +180,18 @@ def browser_checks(page_url: str, accounts: list[dict]) -> None:
                     else:
                         # at phone width the header shows initials, so the person is proven
                         # by the account dialog, which carries name, role and email
+                        target = account_target(page)
+                        button, avatar = target.get("button") or {}, target.get("avatar") or {}
+                        usable = (bool(button) and button.get("width", 0) >= 40
+                                  and button.get("height", 0) >= 32 and target.get("on_screen"))
+                        record(usable, "the account button is big enough to hit at %dpx" % width,
+                               "" if usable else "it is %s, on screen: %s" % (describe_box(button), target.get("on_screen")))
+                        initials = (bool(avatar) and avatar.get("width", 0) >= 24
+                                    and avatar.get("height", 0) >= 24 and bool(target.get("initials"))
+                                    and bool(target.get("avatar_inside")))
+                        record(initials, "the account button shows its initials at %dpx" % width,
+                               "" if initials else "avatar %s inside the button: %s, text %r"
+                               % (describe_box(avatar), target.get("avatar_inside"), target.get("initials")))
                         dialog = account_dialog(page)
                         shown = bool(account["name"]) and account["name"] in dialog
                     ok = landed and shown
