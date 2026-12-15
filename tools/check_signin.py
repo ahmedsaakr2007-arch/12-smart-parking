@@ -75,8 +75,31 @@ def whoami_via_app(port: int, token: str) -> dict | None:
         return None
 
 
+# The two widths the app is actually used at. The phone one is not optional: the header
+# shows initials instead of the name there, so a check that looks for the name in the page
+# body passes on a desktop and fails on a correct app at 390 px.
+WIDTHS = ((390, 844, "phone"), (1280, 900, "desktop"))
+
+
+def account_dialog(page) -> str:
+    """Open the account button and return the text of the dialog it shows.
+
+    This is where the design puts the signed-in person's name, role and email at phone
+    width, so it is what a phone check can rely on. An operator's account button lives in
+    the sidebar, which is behind the menu button on a narrow screen.
+    """
+    menu = page.query_selector(".obar .icon-btn")
+    if menu:
+        menu.click()
+        page.wait_for_timeout(250)
+    page.click(".dhead .whoami, .osb .whoami", timeout=8000)
+    page.wait_for_selector(".modal", timeout=8000)
+    page.wait_for_timeout(200)
+    return page.inner_text(".modal")
+
+
 def browser_checks(page_url: str, accounts: list[dict]) -> None:
-    """Two fresh browser profiles, one sign-in each, through the real screen."""
+    """Two fresh browser profiles, one sign-in each, through the real screen, at both widths."""
     try:
         from playwright.sync_api import sync_playwright
     except ImportError:
@@ -89,29 +112,43 @@ def browser_checks(page_url: str, accounts: list[dict]) -> None:
         except Exception as exc:                                  # no browser on this machine
             record(False, "browser sign-in", str(exc).splitlines()[0])
             return
+        home_of = {"driver": "d/home", "attendant": "o/console", "manager": "o/dashboard"}
         for account in accounts:
-            ctx = browser.new_context(viewport={"width": 390, "height": 844})   # a clean profile
-            page = ctx.new_page()
-            errors: list[str] = []
-            page.on("pageerror", lambda e: errors.append(str(e)))
-            label = "%s (%s)" % (account["email"], account["role"])
-            try:
-                page.goto(page_url)
-                page.wait_for_selector(".signin-form input[type=email]", timeout=15000)
-                page.fill(".signin-form input[type=email]", account["email"])
-                page.fill(".signin-form input[type=password]", account["password"])
-                page.click(".signin-go")
-                page.wait_for_selector("#content", timeout=20000)
-                page.wait_for_timeout(600)
-                shell = page.inner_text("body")
-                home = {"driver": "d/home", "attendant": "o/console", "manager": "o/dashboard"}[account["role"]]
-                ok = (account["name"].split(" ")[0] in shell) and page.url.endswith("#/" + home)
-                record(ok, "browser sign-in as " + label, "" if ok else "landed on %s" % page.url.split("#")[-1])
-                record(not errors, "no page errors during the sign-in as " + label, "; ".join(errors[:2]))
-            except Exception as exc:
-                record(False, "browser sign-in as " + label, str(exc).splitlines()[0])
-            finally:
-                ctx.close()
+            for width, height, shape in WIDTHS:
+                ctx = browser.new_context(viewport={"width": width, "height": height})   # a clean profile
+                page = ctx.new_page()
+                errors: list[str] = []
+                page.on("pageerror", lambda e: errors.append(str(e)))
+                label = "%s (%s) at %dpx" % (account["email"], account["role"], width)
+                try:
+                    page.goto(page_url)
+                    page.wait_for_selector(".signin-form input[type=email]", timeout=15000)
+                    page.fill(".signin-form input[type=email]", account["email"])
+                    page.fill(".signin-form input[type=password]", account["password"])
+                    page.click(".signin-go")
+                    page.wait_for_selector("#content", timeout=20000)
+                    page.wait_for_timeout(600)
+                    landed = page.url.endswith("#/" + home_of[account["role"]])
+                    if shape == "desktop":
+                        # the name really is in the page at this width
+                        shown = account["name"].split(" ")[0] in page.inner_text("body")
+                    else:
+                        # at phone width the header shows initials, so the person is proven
+                        # by the account dialog, which carries name, role and email
+                        dialog = account_dialog(page)
+                        shown = bool(account["name"]) and account["name"] in dialog
+                    ok = landed and shown
+                    detail = ""
+                    if not landed:
+                        detail = "landed on %s" % page.url.split("#")[-1]
+                    elif not shown:
+                        detail = "the signed-in person was not shown at %dpx" % width
+                    record(ok, "browser sign-in as " + label, detail)
+                    record(not errors, "no page errors during the sign-in as " + label, "; ".join(errors[:2]))
+                except Exception as exc:
+                    record(False, "browser sign-in as " + label, str(exc).splitlines()[0])
+                finally:
+                    ctx.close()
         browser.close()
 
 

@@ -1035,5 +1035,51 @@ class CheckSigninTest(unittest.TestCase):
         self.assertIn("at least two accounts", done.stdout)
 
 
+class CheckSigninWidthTest(unittest.TestCase):
+    """The browser step has to pass at phone width on the garage the app actually ships.
+
+    On the sample data the driver's name is not in the page body at 390 px: the header
+    shows initials there. A check that looked for the name in the body therefore failed on
+    a correct app at phone width and passed at 1280. This fixture uses the sample garage on
+    purpose, because with a bare database the same broken check passes and proves nothing.
+    """
+
+    def setUp(self):
+        self.fake = FakeSupabase()
+        self.driver_sub = self.fake.add_user("nadia@example.test", "driver-password-1", sub=sub_for(9))
+        self.staff_sub = self.fake.add_user("omar@example.test", "staff-password-1", sub=sub_for(4))
+        self.fake.start()
+        self.dir = tempfile.mkdtemp()
+        self.db_path = os.path.join(self.dir, "c.db")
+        seed(self.db_path)                              # the sample garage the app ships with
+        db = Database(self.db_path)
+        db.connect()
+        db.ensure_columns()
+        db.update("users", 9, {"auth_uid": self.driver_sub})
+        db.update("users", 4, {"auth_uid": self.staff_sub})
+        db.close()
+        self.roster = os.path.join(self.dir, "roster.json")
+        with open(self.roster, "w", encoding="utf-8") as fh:
+            json.dump([{"email": "nadia@example.test", "user_id": 9, "role": "driver", "password_env": "PS_PW_DRIVER"},
+                       {"email": "omar@example.test", "user_id": 4, "role": "attendant", "password_env": "PS_PW_STAFF"}], fh)
+
+    def tearDown(self):
+        self.fake.stop()
+
+    def run_check(self, *args: str):
+        env = dict(os.environ, PS_SUPABASE_URL=self.fake.url, PS_SUPABASE_ANON_KEY=ANON_KEY,
+                   PS_PW_DRIVER="driver-password-1", PS_PW_STAFF="staff-password-1")
+        return subprocess.run([sys.executable, os.path.join(PROJECT, "tools", "check_signin.py"),
+                               "--roster", self.roster, "--db", self.db_path, *args],
+                              cwd=PROJECT, env=env, capture_output=True, text=True)
+
+    @unittest.skipIf(sync_playwright is None, "Playwright is not installed")
+    def test_the_browser_step_passes_at_both_widths(self):
+        done = self.run_check()
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertIn("at 390px", done.stdout)
+        self.assertIn("at 1280px", done.stdout)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
