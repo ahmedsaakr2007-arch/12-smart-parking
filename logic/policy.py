@@ -52,6 +52,7 @@ ACTIONS: dict[str, int] = {
     "/api/activity": MANAGER,
     "/api/people": MANAGER,
     "/api/user/flag": MANAGER,
+    "/api/user/signin": MANAGER,
     "/api/rates/save": MANAGER,
     "/api/rule/save": MANAGER,
     "/api/promo/save": MANAGER,

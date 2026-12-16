@@ -180,7 +180,7 @@
   O.shifts = function (m) {
     m.appendChild(PS.title(T('Shifts and cash'), T('Start a shift with the cash drawer, close it with the count. The system shows the difference.')));
     PS.get('shifts').then(function (rows) {
-      var mine = rows.filter(function (s) { return !s.closed && s.attendant_id === PS.user(); })[0];
+      var mine = rows.filter(function (s) { return !s.closed && s.attendant_id === PS.myId(); })[0];
       var box;
       if (mine) { var cash = K.input({type: 'number', step: '0.01', value: ''}); box = K.card(T('Your shift is open'), h('div', {class: 'stack'}, h('p', {class: 'muted'}, T('Started') + ' ' + PS.stamp(mine.starts) + ' - ' + T('post') + ' ' + mine.post + ' - ' + T('drawer at start') + ' ' + PS.$(mine.cash_start) + ', ' + T('cash taken') + ' ' + PS.$(mine.cash_taken) + ', ' + T('expected') + ' ' + PS.$(mine.expected)), h('div', {class: 'row'}, K.field(T('Cash counted now'), cash), K.btn(T('Close shift'), 'primary', function () { PS.post('shift/close', {id: mine.id, cash: cash.value}).then(function (r) { K.toast(T('Difference') + ': ' + PS.$(r.variance)); PS.done(); }).catch(K.fail); })))); }
       else { var post = K.select([['Entry', T('Entry')], ['Exit', T('Exit')], ['Floors', T('Floors')]], 'Entry'), start = K.input({type: 'number', step: '0.01', value: 150}); box = K.card(T('Start your shift'), h('div', {class: 'row'}, K.field(T('Post'), post), K.field(T('Cash in drawer'), start), K.btn(T('Start shift'), 'primary', function () { PS.post('shift/start', {post: post.value, cash: start.value}).then(function () { PS.done(T('Shift started')); }).catch(K.fail); }))); }

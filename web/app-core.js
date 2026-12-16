@@ -16,10 +16,10 @@
   I('cog', 'M12 15a3 3 0 100-6 3 3 0 000 6zM19 12l2-1-2-4-2 1a7 7 0 00-2-1l-.5-2h-4L10 7a7 7 0 00-2 1L6 7 4 11l2 1a7 7 0 000 2l-2 1 2 4 2-1a7 7 0 002 1l.5 2h4l.5-2a7 7 0 002-1l2 1 2-4-2-1a7 7 0 000-2z');
   I('layers', 'M12 3l9 5-9 5-9-5zM3 13l9 5 9-5M3 17l9 5 9-5');
 
-  PS.user = function () { return parseInt(localStorage.getItem('ps_u') || '0', 10) || 0; };
+  PS.myId = function () { return PS.me ? PS.me.id : 0; };
   function qs(o) { return Object.keys(o).filter(function (k) { return o[k] !== '' && o[k] !== null && o[k] !== undefined && o[k] !== false; }).map(function (k) { return k + '=' + encodeURIComponent(o[k] === true ? 1 : o[k]); }).join('&'); }
-  PS.get = function (path, params) { return K.api(path + '?' + qs(Object.assign({u: PS.user()}, params || {}))); };
-  PS.post = function (path, body) { return K.api(path + '?' + qs({u: PS.user()}), body || {}); };
+  PS.get = function (path, params) { return K.api(path + '?' + qs(params || {})); };
+  PS.post = function (path, body) { return K.api(path, body || {}); };
   PS.T = function (t) { return window.I18N && I18N.t ? I18N.t(t) : t; };
   PS.arg = function (i) { return decodeURIComponent((location.hash || '').replace(/^#\/?/, '').split('/')[i === undefined ? 2 : i] || ''); };
   PS.go = function (path) { location.hash = '#/' + path; };
@@ -116,61 +116,54 @@
     return h('div', {class: 'bill'}, rows.map(function (r) { return h('div', {class: 'sumrow'}, h('span', null, r[0]), h('b', null, r[1])); }), h('div', {class: 'sumrow tot'}, h('span', null, PS.T('Due now')), h('span', null, PS.$(q.due))));
   };
 
-  /* ------------------------------------------------------------ gate */
-  var HOME = {d: 'd/home', a: 'o/console', m: 'o/dashboard'};
-  PS.gate = function (root) {
-    K.clear(root);
-    function pick(mode) {
-      PS.get('who').then(function (w) {
-        var u = mode === 'd' ? w.drivers[0] : mode === 'm' ? (w.staff.filter(function (a) { return a.role === 'manager'; })[0] || w.staff[0]) : (w.staff.filter(function (a) { return a.role === 'attendant'; })[0] || w.staff[0]);
-        localStorage.setItem('ps_u', u.id); localStorage.setItem('ps_mode', mode); PS.go(HOME[mode]);
-      }).catch(K.fail);
-    }
-    var cols = ['#009D00', '#135AFF', '#E39A12', '#71787D'];
-    root.appendChild(h('div', {class: 'gate'}, h('div', {class: 'gate-in'},
-      h('div', {class: 'brand'}, h('span', {class: 'logo'}, 'P'), 'ParkSense'),
-      h('div', {class: 'strip'}, ['Free', 'Occupied', 'Reserved', 'Out of service'].map(function (l, i) { return h('span', {style: {borderColor: cols[i]}}, l); })),
-      h('h1', null, 'Find a bay. ', h('em', null, 'Park without the wait.')),
-      h('p', {class: 'lead'}, 'A smart parking garage: drivers see live bays, reserve ahead and pay from the phone, attendants run the gates with a live map, and managers set the prices and watch the numbers.'),
-      h('div', {class: 'faces'},
-        h('button', {class: 'face f1', type: 'button', onclick: function () { pick('d'); }}, K.icon('car', 30), h('h2', null, 'I need to park'), h('p', null, 'Find a free bay, reserve one, pay for your stay, charge your EV.'), h('span', {class: 'go'}, 'Open the driver app', K.icon('chevr', 16))),
-        h('button', {class: 'face f2', type: 'button', onclick: function () { pick('a'); }}, K.icon('gate', 30), h('h2', null, 'I work the gates'), h('p', null, 'Live bay map, entry and exit lanes, lost tickets, EV chargers, fines and incidents.'), h('span', {class: 'go'}, 'Open the attendant console', K.icon('chevr', 16))),
-        h('button', {class: 'face f3', type: 'button', onclick: function () { pick('m'); }}, K.icon('chart', 30), h('h2', null, 'Garage manager'), h('p', null, 'Dashboard, reports, rates, event pricing, permits and people.'), h('span', {class: 'go'}, 'Open the manager view', K.icon('chevr', 16)))),
-      h('div', {class: 'tools'}, K.langPicker(), K.themeButton()))));
-    if (window.I18N) I18N.apply();
-  };
-
   /* ------------------------------------------------------------ driver shell */
   var DNAV = [['home', 'grid', 'Home'], ['find', 'map', 'Find parking'], ['book', 'ticket', 'Reserve'], ['trips', 'clock', 'My bookings'], ['parked', 'car', 'Parked now'], ['wallet', 'wallet', 'Wallet'], ['cars', 'layers', 'My cars'], ['permits', 'key', 'Permits'], ['fines', 'alert', 'Fines']];
   PS.shellD = function (root) {
     K.clear(root);
     var nav = h('nav', null, DNAV.map(function (n) { return h('a', {href: '#/d/' + n[0], 'data-p': n[0]}, K.icon(n[1], 18), PS.T(n[2])); }));
-    var who = h('button', {class: 'whoami', type: 'button', onclick: PS.switchUser}, K.avatar('?', 30), h('span', {id: 'who-name'}, ''));
+    var who = h('button', {class: 'whoami', type: 'button', onclick: PS.account}, K.avatar('?', 30), h('span', {id: 'who-name'}, ''));
     var bell = h('a', {class: 'icon-btn bellbtn', href: '#/d/alerts', title: 'Notifications', 'aria-label': 'Notifications'}, K.icon('bell', 18), h('span', {class: 'dotcount', id: 'bell', hidden: true}));
     root.appendChild(h('header', {class: 'dhead no-print'}, h('div', {class: 'dhead-in'}, h('a', {class: 'brandrow', href: '#/d/home'}, h('span', {class: 'logo'}, 'P'), 'ParkSense'), nav,
-      h('div', {class: 'right'}, K.langPicker(), K.themeButton(), bell, who, h('a', {class: 'icon-btn', href: '#/gate', title: 'Switch side', 'aria-label': 'Switch side', onclick: function () { localStorage.removeItem('ps_mode'); }}, K.icon('swap', 18))))));
+      h('div', {class: 'right'}, K.langPicker(), K.themeButton(), bell, who))));
     root.appendChild(h('main', {class: 'dmain', id: 'content'}));
     PS.loadMe();
   };
+  /* Paint the person the session belongs to. They were already resolved before the
+     shell was built (PS.enter), so this is only the header, the sidebar and the bell. */
   PS.loadMe = function () {
-    return PS.get('who').then(function (w) {
-      var all = w.staff.concat(w.drivers), me = all.filter(function (u) { return u.id === PS.user(); })[0] || all[0];
-      if (!me) return;
-      PS.me = me; if (me.id !== PS.user()) localStorage.setItem('ps_u', me.id);
-      var n = document.getElementById('who-name'); if (n) n.textContent = me.name.split(' ')[0];
-      var b = K.$('.whoami'); if (b && b.firstChild) b.replaceChild(K.avatar(me.name, 30), b.firstChild);
-      K.$$('.mgr-only').forEach(function (el) { el.hidden = !PS.isManager(); });
-      var wn = document.getElementById('sb-name'); if (wn) { wn.textContent = me.name; document.getElementById('sb-role').textContent = me.title || me.role; }
-      PS.get('notifications').then(function (ns) { var c = ns.filter(function (x) { return !x.read; }).length; var el = document.getElementById('bell'); if (el) { el.textContent = c; el.hidden = !c; } var el2 = document.getElementById('cnt-alerts'); if (el2) { el2.textContent = c; el2.hidden = !c; } }).catch(function () {});
+    var me = PS.me;
+    if (!me) return Promise.resolve();
+    var n = document.getElementById('who-name'); if (n) n.textContent = me.name.split(' ')[0];
+    var b = K.$('.whoami'); if (b && b.firstChild) b.replaceChild(K.avatar(me.name, 30), b.firstChild);
+    var sb = K.$('.osb .whoami');
+    if (sb && sb.firstChild) sb.replaceChild(K.avatar(me.name, 34), sb.firstChild);
+    K.$$('.mgr-only').forEach(function (el) { el.hidden = !PS.isManager(); });
+    var wn = document.getElementById('sb-name');
+    if (wn) { wn.textContent = me.name; var sr = document.getElementById('sb-role'); if (sr) sr.textContent = me.title || me.role; }
+    return PS.get('notifications').then(function (ns) {
+      var c = ns.filter(function (x) { return !x.read; }).length;
+      var el = document.getElementById('bell'); if (el) { el.textContent = c; el.hidden = !c; }
+      var el2 = document.getElementById('cnt-alerts'); if (el2) { el2.textContent = c; el2.hidden = !c; }
     }).catch(function () {});
   };
-  PS.switchUser = function () {
-    PS.get('who').then(function (w) {
-      var ops = location.hash.indexOf('#/o') === 0, list = ops ? w.staff : w.drivers.slice(0, 24);
-      var m = K.modal(PS.T('Who is signed in?'), h('div', {class: 'list', style: {maxHeight: '60vh', overflow: 'auto'}}, list.map(function (c) {
-        return h('div', {class: 'item', style: {cursor: 'pointer'}, onclick: function () { localStorage.setItem('ps_u', c.id); m.close(); K.toast(PS.T('Switched person')); PS.cache = null; PS.loadMe(); K.refresh(); }},
-          K.avatar(c.name, 34), h('div', {class: 'grow'}, h('b', null, c.name), h('small', null, c.title || PS.T(c.tier))), c.id === PS.user() ? K.badge(PS.T('Active'), 'ok') : null); })));
-    }).catch(K.fail);
+
+  /* Who is signed in, and the way out. */
+  PS.account = function () {
+    var me = PS.me;
+    if (!me) return;
+    var m = K.modal(PS.T('Signed in'), h('div', {class: 'stack'},
+      h('div', {class: 'row', style: {gap: '12px', alignItems: 'center'}}, K.avatar(me.name, 44),
+        h('div', {class: 'acct-who'}, h('b', null, me.name), h('small', {class: 'muted'}, me.title || PS.T(me.role)))),
+      me.email ? h('p', {class: 'muted'}, me.email) : null),
+      [K.btn(PS.T('Close'), 'ghost', function () { m.close(); }),
+       K.btn(PS.T('Sign out'), 'primary', function () { m.close(); PS.signOut(); }, 'logout')]);
+  };
+
+  PS.signOut = function () {
+    PS.auth.signOut();
+    PS.me = null;
+    if (location.hash && location.hash !== '#/') location.hash = '#/';
+    PS.signInScreen(document.getElementById('root'));
   };
   PS.markD = function (page) { K.$$('.dhead nav a').forEach(function (a) { a.classList.toggle('on', a.getAttribute('data-p') === page); }); };
 
@@ -182,7 +175,7 @@
     var sb = h('aside', {class: 'osb no-print', id: 'osb'});
     function closeSb() { sb.classList.remove('open'); }
     sb.appendChild(h('div', {class: 'brandrow'}, h('span', {class: 'logo'}, 'P'), 'ParkSense'));
-    sb.appendChild(h('button', {class: 'whoami', type: 'button', onclick: PS.switchUser}, K.avatar('?', 34), h('span', null, h('b', {id: 'sb-name'}, ''), h('small', {id: 'sb-role'}, ''))));
+    sb.appendChild(h('button', {class: 'whoami', type: 'button', onclick: PS.account}, K.avatar('?', 34), h('span', null, h('b', {id: 'sb-name'}, ''), h('small', {id: 'sb-role'}, ''))));
     var sbSearch = h('input', {type: 'search', class: 'sbsearch', placeholder: PS.T('Plate, ticket or booking'), 'aria-label': 'Search', onkeydown: function (e) { if (e.key === 'Enter' && sbSearch.value.trim()) PS.omni(sbSearch.value.trim()); }});
     sb.appendChild(h('div', {class: 'sbsearchbox'}, K.icon('search', 15), sbSearch));
     sb.appendChild(h('button', {class: 'btn primary newinc', type: 'button', onclick: function () { PS.newIncident(); }}, K.icon('plus', 16), PS.T('Log incident')));
@@ -191,7 +184,7 @@
     sb.appendChild(h('h6', {class: 'mgr-only', hidden: true}, PS.T('Management')));
     MNAV.forEach(function (n) { sb.appendChild(h('a', {class: 'nav mgr-only', hidden: true, href: '#/o/' + n[0], 'data-p': n[0], onclick: closeSb}, K.icon(n[1], 18), PS.T(n[2]))); });
     sb.appendChild(h('div', {class: 'sp'}));
-    sb.appendChild(h('div', {class: 'sbtools'}, K.langPicker(), K.themeButton(), h('a', {class: 'icon-btn', href: '#/gate', title: 'Switch side', 'aria-label': 'Switch side', onclick: function () { localStorage.removeItem('ps_mode'); }}, K.icon('swap', 18))));
+    sb.appendChild(h('div', {class: 'sbtools'}, K.langPicker(), K.themeButton()));
     root.appendChild(h('div', {class: 'obar no-print'}, h('button', {class: 'icon-btn', 'aria-label': 'Menu', type: 'button', onclick: function () { sb.classList.toggle('open'); }}, K.icon('menu', 22)), h('b', null, 'ParkSense')));
     root.appendChild(h('div', {class: 'oapp'}, sb, h('main', {class: 'omain', id: 'content'})));
     PS.loadMe();

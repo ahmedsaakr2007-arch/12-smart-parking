@@ -63,7 +63,7 @@ html.dark .logo { background: #71BCFF; color: #0A1A33; }
 .dhead .whoami { display: flex; align-items: center; gap: 8px; background: var(--bar-soft); color: var(--bar-ink); border: 0; border-radius: 999px; padding: 4px 12px 4px 4px; cursor: pointer; font-weight: 700; }
 .dhead .bell { position: relative; } .dhead .bell .count { position: absolute; top: 0; inset-inline-end: 0; background: var(--accent); color: var(--on-accent); font-size: 10.5px; font-weight: 800; border-radius: 999px; padding: 0 5px; }
 .dmain { max-width: 1180px; margin: 0 auto; padding: 22px 20px 70px; }
-@media (max-width: 800px) { .dhead-in { flex-wrap: wrap; gap: 8px; padding: 8px 12px; } .dhead nav { order: 3; flex-basis: 100%; } .dhead .whoami span { display: none; } .dmain { padding: 14px 12px 50px; } }
+@media (max-width: 800px) { .dhead-in { flex-wrap: wrap; gap: 8px; padding: 8px 12px; } .dhead nav { order: 3; flex-basis: 100%; } .dhead .whoami span:not(.avatar) { display: none; } .dmain { padding: 14px 12px 50px; } }
 .hero { background: #135AFF; color: #FFFFFF; border-radius: 16px; padding: 26px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 20px; align-items: center; }
 .hero h2, .hero h3, .hero p, .hero small { color: #FFFFFF; } .hero h2 { font-size: 30px; margin-bottom: 6px; } .hero p { opacity: .95; }
 .hero .btn.white { background: #FFFFFF; color: #135AFF; } .hero .btn.white:hover { background: #DCE8FF; }
@@ -198,3 +198,32 @@ input:disabled, select:disabled, textarea:disabled { background: var(--head); co
 .bay .num { direction: ltr; unicode-bidi: isolate; }
 
 .lvl .entry-note { display: block; margin-top: 6px; line-height: 1.35; text-align: left; }
+
+/* ------------------------------------------------ sign-in */
+.signin { min-height: 100vh; display: flex; flex-direction: column; background: var(--page-bg); color: var(--ink); }
+.signin-top { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px; width: 100%; max-width: 460px; margin: 0 auto; padding: 14px 16px 6px; }
+.signin-in { display: flex; flex-direction: column; width: 100%; max-width: 460px; margin: 0 auto; padding: 6px 16px 28px; }
+.signin .brand { display: flex; align-items: center; gap: 10px; font-weight: 900; font-size: 21px; color: var(--ink); }
+.signin .brand .logo { background: var(--accent); color: var(--on-accent); }
+.signin-card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 22px; box-shadow: var(--shadow); display: grid; gap: 14px; }
+.signin-lead { font-size: 17px; font-weight: 800; }
+.signin-form { display: grid; gap: 12px; }
+.signin-form input { width: 100%; direction: ltr; text-align: left; }
+.signin-go { width: 100%; padding: 11px 16px; }
+.signin-err { color: var(--bad-ink); background: var(--bad-bg); border-radius: 10px; padding: 8px 10px; font-weight: 600; font-size: 13.5px; }
+.signin-err:empty { display: none; }
+.signin-note { color: var(--muted); font-size: 12.5px; }
+.signin-tools { display: flex; gap: 8px; align-items: center; }
+.signin-tools select.lang { max-width: 150px; }
+.signin-panel { border-radius: 12px; padding: 12px 14px; display: grid; gap: 8px; }
+.signin-panel p { font-size: 13.5px; line-height: 1.5; }
+.signin-panel-head { display: flex; gap: 8px; align-items: center; font-size: 14.5px; }
+.signin-panel.unavailable { background: var(--warn-bg); color: var(--warn-ink); }
+.signin-panel.notice { background: var(--info-bg); color: var(--info-ink); }
+.signin-panel .btn { justify-self: start; }
+@media (max-width: 420px) { .signin { padding: 16px 12px; } .signin-card { padding: 18px; border-radius: 16px; } }
+
+/* the person and their role read as two lines, in the account dialog as in the sidebar */
+.acct-who { display: grid; gap: 2px; }
+.acct-who b, .acct-who small { display: block; }
+.acct-who small { font-size: 12.5px; }

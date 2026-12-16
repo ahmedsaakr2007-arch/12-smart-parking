@@ -1,0 +1,11 @@
+# the database the app creates on first run (sample data)
+parksense.db
+
+# the project settings for this machine. Never committed: it is where a key would end up.
+parksense.env
+
+# the roster a machine is provisioned from; demo-accounts.example.json shows the shape
+demo-accounts.json
+
+__pycache__/
+*.pyc

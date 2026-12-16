@@ -97,17 +97,63 @@
   K.registerIcon = function (name, d) { ICONS[name] = d; };
 
   /* ---------------------------------------------------------------- API */
-  K.api = function (path, body) {
-    var tok = {'X-PS-Token': window.PS_TOKEN || ''};
-    var opts = body === undefined ? {headers: tok} : {method: 'POST', headers: {'Content-Type': 'application/json', 'X-PS-Token': window.PS_TOKEN || ''},
-      body: JSON.stringify(body)};
+  /* Every call carries the run token and, once someone is signed in, the session's
+     access token. Two refusals are not something a person can fix from inside the app:
+     a session that is gone, and a sign-in service that cannot answer. Those go to the
+     sign-in screen; everything else is a toast, as before. */
+  function refusal(j, status) {
+    var e = new Error(j.error || 'Request failed');
+    e.rule = j.rule; e.code = j.code; e.status = status;
+    return e;
+  }
+
+  /* Every call carries the run token and, once someone is signed in, the session's
+     access token. An access token lives an hour, so a refusal that says the session is
+     gone first tries to renew it and repeats the call once; only if that fails does the
+     person see the sign-in screen. A sign-in service that cannot answer stops the app
+     instead. A person who is not linked, or is blocked, is left to the caller, which
+     shows the message for that case. */
+  function send(path, body, mayRenew) {
+    var headers = {'X-PS-Token': window.PS_TOKEN || ''};
+    var token = window.PS && window.PS.auth ? window.PS.auth.token() : '';
+    if (token) headers.Authorization = 'Bearer ' + token;
+    var opts = body === undefined ? {headers: headers}
+      : {method: 'POST', headers: Object.assign({'Content-Type': 'application/json'}, headers), body: JSON.stringify(body)};
+    var limit = (window.PS && PS.auth && PS.auth.API_TIMEOUT_MS) || 15000;
+    var ctl = new AbortController();
+    var timer = setTimeout(function () { ctl.abort(); }, limit);
+    opts.signal = ctl.signal;
     return fetch('/api/' + path, opts).then(function (r) {
+      clearTimeout(timer);
       return r.json().then(function (j) {
-        if (!r.ok) { var e = new Error(j.error || 'Request failed'); e.rule = j.rule; throw e; }
-        return j;
+        if (r.ok) return j;
+        var e = refusal(j, r.status);
+        var gone = j.code === 'sign_in_required';
+        if (gone && mayRenew && window.PS && PS.auth && PS.auth.session()) {
+          return PS.auth.refresh().then(function (renewed) {
+            if (renewed === true) return send(path, body, false);
+            if (renewed === 'unavailable') {
+              if (PS.showUnavailable) PS.showUnavailable(document.getElementById('root'));
+              throw e;
+            }
+            if (PS.onSignedOut) PS.onSignedOut();
+            throw e;
+          });
+        }
+        if (gone && window.PS && PS.onSignedOut) PS.onSignedOut();
+        if (j.code === 'unavailable' && window.PS && PS.showUnavailable) PS.showUnavailable(document.getElementById('root'));
+        throw e;
       });
+    }, function (err) {
+      clearTimeout(timer);
+      var late = new Error('The app did not answer in time.');
+      late.code = 'unavailable';
+      if (window.PS && PS.showUnavailable) PS.showUnavailable(document.getElementById('root'));
+      throw late;
     });
-  };
+  }
+
+  K.api = function (path, body) { return send(path, body, true); };
   K.fail = function (e) { K.toast(e && e.message ? e.message : String(e), 'error'); };
 
   /* -------------------------------------------------------------- toasts */

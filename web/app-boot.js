@@ -1,16 +1,22 @@
-/* ParkSense web app, last part: the router for the gate, the driver app and the operator console. */
+/* ParkSense web app, last part: the router for the driver app and the operator console.
+
+   Nothing renders until there is a signed-in person. The session decides whether the
+   sign-in screen or the app appears, and the person's role decides which side they get:
+   a driver lands on the driver home, an attendant on the console, a manager on the
+   dashboard. There is no picker and no switching sides. */
 (function () {
   'use strict';
   var PS = window.PS, shellMode = '', timer = 0;
   function root() { return document.getElementById('root'); }
   function parts() { return (location.hash || '').replace(/^#\/?/, '').split('/'); }
-  var HOME = {d: 'd/home', a: 'o/console', m: 'o/dashboard'};
+  function home(role) { return role === 'driver' ? 'd/home' : role === 'manager' ? 'o/dashboard' : 'o/console'; }
   function route() {
     var p = parts(), r = root();
     clearInterval(timer);
-    if (p[0] === 'gate' || (!p[0] && !localStorage.getItem('ps_mode')) || !PS.user()) { shellMode = ''; PS.gate(r); return; }
-    if (!p[0]) { location.hash = '#/' + (HOME[localStorage.getItem('ps_mode')] || 'd/home'); return; }
-    var mode = p[0] === 'o' ? 'o' : 'd';
+    if (!PS.auth.session()) { shellMode = ''; PS.signInScreen(r); return; }
+    if (!PS.me) { PS.enter(); return; }
+    var mode = PS.me.role === 'driver' ? 'd' : 'o', land = home(PS.me.role);
+    if (!p[0] || (p[0] === 'o' ? 'o' : 'd') !== mode) { location.hash = '#/' + land; return; }
     if (shellMode !== mode) { shellMode = mode; if (mode === 'o') PS.shellO(r); else PS.shellD(r); }
     var mount = document.getElementById('content');
     if (!mount) return;

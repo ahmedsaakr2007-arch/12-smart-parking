@@ -14,7 +14,8 @@ CREATE TABLE users (
   id INTEGER PRIMARY KEY, name TEXT NOT NULL, email TEXT NOT NULL DEFAULT '', phone TEXT NOT NULL DEFAULT '',
   role TEXT NOT NULL CHECK (role IN ('driver','attendant','manager')), title TEXT NOT NULL DEFAULT '',
   wallet REAL NOT NULL DEFAULT 0, disabled_permit INTEGER NOT NULL DEFAULT 0, blocked INTEGER NOT NULL DEFAULT 0,
-  tier TEXT NOT NULL DEFAULT 'standard', joined TEXT NOT NULL DEFAULT ''
+  tier TEXT NOT NULL DEFAULT 'standard', joined TEXT NOT NULL DEFAULT '',
+  auth_uid TEXT UNIQUE                                  -- the Supabase auth user this person signs in as (NULL: cannot sign in)
 );
 
 CREATE TABLE levels (

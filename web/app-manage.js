@@ -90,9 +90,28 @@
     m.appendChild(PS.title(T('People'), T('Drivers and staff. Blocking stops new bookings.')));
     PS.get('people').then(function (rows) {
       m.appendChild(K.card('', K.table({cols: [{key: 'name', label: T('Name'), render: function (r) { return h('div', {class: 'cell'}, K.avatar(r.name, 30), h('div', null, h('b', null, r.name), h('small', null, r.email))); }}, {key: 'role', label: T('Role'), render: function (r) { return K.badge(T(r.role), r.role === 'driver' ? '' : 'info'); }}, {key: 'tier', label: T('Tier'), render: function (r) { return r.role === 'driver' ? T(r.tier) : ''; }}, {key: 'vehicles', label: T('Cars')}, {key: 'reservations', label: T('Bookings')}, {key: 'wallet', label: T('Wallet'), render: function (r) { return r.role === 'driver' ? PS.$(r.wallet) : ''; }},
-        {key: 'blocked', label: T('Booking'), noSort: true, render: function (r) { if (r.role !== 'driver') return null; return K.btn(r.blocked ? T('Blocked, unblock') : T('Block'), r.blocked ? 'primary sm' : 'ghost sm', function (e) { e.stopPropagation(); PS.post('user/flag', {id: r.id, field: 'blocked', value: r.blocked ? 0 : 1}).then(function () { PS.done(T('Updated')); }).catch(K.fail); }); }}], rows: rows, search: true, pageSize: 12})));
+        {key: 'blocked', label: T('Booking'), noSort: true, render: function (r) { if (r.role !== 'driver') return null; return K.btn(r.blocked ? T('Blocked, unblock') : T('Block'), r.blocked ? 'primary sm' : 'ghost sm', function (e) { e.stopPropagation(); PS.post('user/flag', {id: r.id, field: 'blocked', value: r.blocked ? 0 : 1}).then(function () { PS.done(T('Updated')); }).catch(K.fail); }); }},
+        {key: 'auth_uid', label: T('Sign-in'), noSort: true, render: function (r) { return PS.isManager() ? K.btn(r.auth_uid ? T('Linked') : T('Not linked'), r.auth_uid ? 'soft sm' : 'ghost sm', function (e) { e.stopPropagation(); PS.signInLink(r); }) : (r.auth_uid ? K.badge(T('Linked'), 'ok') : K.badge(T('Not linked'), '')); }}], rows: rows, search: true, pageSize: 12})));
       if (window.I18N) I18N.apply();
     }).catch(K.fail);
+  };
+
+  /* Link a person to the sign-in identity the owner provisioned for them, or take it away.
+     This writes one column on one row and nothing else: creating the identity itself needs
+     a privileged key, which this app does not hold. */
+  PS.signInLink = function (person) {
+    if (!PS.isManager()) return;
+    var field = K.input({placeholder: '00000000-0000-0000-0000-000000000000', value: person.auth_uid || '', dir: 'ltr'});
+    var m = K.modal(T('Sign-in for') + ' ' + person.name, h('div', {class: 'stack'},
+      h('p', {class: 'muted'}, T('Paste the sign-in id the owner created for this person. Creating the account itself is done on the owner\'s machine with the provisioning script, or in the Supabase dashboard.')),
+      K.field(T('Sign-in id'), field, T('The account id from the dashboard or the provisioning script.'))),
+      [K.btn(T('Close'), 'ghost', function () { m.close(); }),
+       person.auth_uid ? K.btn(T('Remove the link'), 'danger', function () {
+         PS.post('user/signin', {id: person.id, unlink: 1}).then(function () { m.close(); PS.done(T('Sign-in link removed')); }).catch(K.fail);
+       }) : null,
+       K.btn(T('Save'), 'primary', function () {
+         PS.post('user/signin', {id: person.id, auth_uid: field.value.trim()}).then(function () { m.close(); PS.done(T('Sign-in link saved')); }).catch(K.fail);
+       })]);
   };
 
   O.activity = function (m) {
