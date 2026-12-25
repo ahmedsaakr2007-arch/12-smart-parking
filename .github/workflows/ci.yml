@@ -1,0 +1,25 @@
+name: CI
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  ci:
+    uses: ahmedsaakr2007-arch/dev-standards/.github/workflows/ci-python.yml@main
+    with:
+      profile: legacy
+      requirements: requirements.txt
+      run-tests: true
+      # The desktop and frozen-executable suites are left out on purpose: they spawn subprocesses
+      # with timeouts up to ten minutes, and a gate that slow gets bypassed. These two suites cover
+      # the hub logic and every page the app serves.
+      test-command: python -m pytest tests/test_hub.py tests/test_ui_smoke.py -q
+      run-smoke: false
+  boot:
+    uses: ahmedsaakr2007-arch/dev-standards/.github/workflows/ci-python-boot.yml@main
+    with:
+      requirements: requirements.txt
+      start: python app.py
+      path: /
+      contains: "<div"
